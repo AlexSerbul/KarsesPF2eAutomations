@@ -1,3 +1,4 @@
+import {chainMethod} from './wrappers.mjs';
 import {installAthleticsReview} from './athletics-review.mjs';
 import {installGuidingShot} from './guiding-shot.mjs';
 import {installRetreat} from './terrified-retreat.mjs';
@@ -15,4 +16,4 @@ Hooks.once('setup',()=>{
  installShortcutPresentation();installRetreat();installContentMigration();installDragonPatron();installFearActions();installGuidingShot();installAthleticsReview();installInvisibility();installMirrorImage();
  game.modules.get(ID).api={...game.modules.get(ID).api,endHostileInvisibility};
 });
-Hooks.once('ready',()=>{if(!installed)return;migrateSettings().catch(e=>ui.notifications.error(e.message));game.pf2e.Check.roll=wrapMirrorRoll(game.pf2e.Check.roll);});
+Hooks.once('ready',()=>{if(!installed)return;migrateSettings().catch(e=>ui.notifications.error(e.message));chainMethod(game.pf2e.Check,'roll','game.pf2e.Check.roll',wrapMirrorRoll);});

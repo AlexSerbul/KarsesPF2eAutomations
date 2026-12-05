@@ -1,3 +1,4 @@
+import {chainMethod} from './wrappers.mjs';
 import {trackSpellCasts} from './spell-casts.mjs';
 import {chooseDragonForm} from './dragon-picker.mjs';
 import {contentUUID} from './content.mjs';
@@ -37,5 +38,5 @@ export function installDragonPatron(){
  };
  Hooks.on('createChatMessage',apply);
  trackSpellCasts({matches:patronSpell,cast:(message,info,item)=>apply({id:message.id,uuid:message.uuid,actor:item.actor,item,token:message.token,flags:{...message.flags,pf2e:{...message.flags?.pf2e,casting:{...message.flags?.pf2e?.casting,tradition:info.tradition},origin:{...message.flags?.pf2e?.origin,castRank:info.rank,rollOptions:['origin:action:slug:cast-a-spell']}}}}, {},game.user.id)});
- Hooks.on('ready',()=>{const Choice=game.pf2e.RuleElements?.builtin?.ChoiceSet;if(Choice?.prototype&&!wrapped.has(Choice.prototype)){wrapped.add(Choice.prototype);Choice.prototype.preCreate=wrapPatronChoice(Choice.prototype.preCreate);}});
+ Hooks.on('ready',()=>{const Choice=game.pf2e.RuleElements?.builtin?.ChoiceSet;if(Choice?.prototype&&!wrapped.has(Choice.prototype)){wrapped.add(Choice.prototype);chainMethod(Choice.prototype,'preCreate','game.pf2e.RuleElements.builtin.ChoiceSet.prototype.preCreate',wrapPatronChoice);}});
 }

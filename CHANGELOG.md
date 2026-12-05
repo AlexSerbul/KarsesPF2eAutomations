@@ -1,3 +1,9 @@
+# 1.1.3 — 2026-12-05
+
+- Register attack, spell-cast, spell-message, actor preparation, spell preparation, damage and form-choice adapters through libWrapper. Multiple internal adapters on Check.roll share one registration. Keep no-library fallbacks. This addresses the supplied non-libWrapper warnings involving Dailies, Toolbelt, PF2e Automations, Eidolon Helper and Stealth & Cover without hiding warnings.
+- Keep asynchronous context, native return values, cancellation and receivers intact. Redirect contextual Guiding Shot spell damage through the cloned spell's complete managed chain, since a libWrapper continuation is bound to its original receiver.
+- Validation: 94 Automations and 522 Stealth & Cover tests pass, including bound-continuation clone damage and managed/fallback multi-adapter chains. Syntax and native-compendium/package checks pass. Live third-party module-stack acceptance remains pending.
+
 # 1.1.2 — 2026-12-05
 
 - Use authenticated private native-document replies by default for GM actions, including fear actions and Guiding Shot, matching the existing Mirror Image workflow. Do not register unused socket listeners in that mode. Requests still resolve automatically, without an approval dialog.

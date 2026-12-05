@@ -1,3 +1,4 @@
+import {chainMethod} from './wrappers.mjs';
 import {trackSpellCasts} from './spell-casts.mjs';
 import {contentUUID} from './content.mjs';
 import {MODULE_ID as ID} from "./settings.mjs";
@@ -39,7 +40,7 @@ export function installInvisibility() {
   const authority = () => game.user.isGM && game.users.activeGM?.id === game.user.id;
   const matches=item=>item?.type==='spell'&&['invisibility','disappearance'].includes(item.slug??item.system?.slug);
   trackSpellCasts({matches});
-  Hooks.on('ready',()=>{const Spell=CONFIG.PF2E?.Item?.documentClasses?.spell;if(!Spell)return;const original=Spell.prototype.prepareDerivedData;Spell.prototype.prepareDerivedData=function(...args){const result=original.apply(this,args);linkedInvisibilityDescription(this);return result;};for(const actor of game.actors??[])for(const item of actor.itemTypes?.spell??[])linkedInvisibilityDescription(item);for(const item of game.items??[])if(item.type==='spell')linkedInvisibilityDescription(item);});
+  Hooks.on('ready',()=>{const Spell=CONFIG.PF2E?.Item?.documentClasses?.spell;if(!Spell)return;chainMethod(Spell.prototype,'prepareDerivedData','CONFIG.PF2E.Item.documentClasses.spell.prototype.prepareDerivedData',original=>function(...args){const result=original.apply(this,args);linkedInvisibilityDescription(this);return result;},'WRAPPER');for(const actor of game.actors??[])for(const item of actor.itemTypes?.spell??[])linkedInvisibilityDescription(item);for(const item of game.items??[])if(item.type==='spell')linkedInvisibilityDescription(item);});
   Hooks.on("createChatMessage", message => {if(authority()&&message.flags?.pf2e?.context?.type==="attack-roll"&&message.actor)return enqueue(()=>endHostileInvisibility(message.actor));});
   Hooks.on("createChatMessage", message => {
     if (!authority() || !game.settings.get(ID, "invisibilityEnabled") || !message.getFlag(ID, "nativeSpellCast")) return;

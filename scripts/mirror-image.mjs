@@ -1,3 +1,4 @@
+import {chainMethod} from './wrappers.mjs';
 import {installGMRequests} from './gm-requests.mjs';
 import {MODULE_ID as ID} from "./settings.mjs";
 import {escapeHTML as escape,renderChatResult,attackOutcomeHTML} from "./ui.mjs";
@@ -229,13 +230,13 @@ export function installMirrorImage() {
   Hooks.once("ready", () => {
     const RollClass = CONFIG.Dice.rolls.find(cls => cls.name === "CheckRoll");
     if (!RollClass) {ui.notifications.warn("Mirror Image attack integration unavailable; use native effect manually."); return;}
-    RollClass.prototype.toMessage = wrapMirrorMessage(RollClass.prototype.toMessage, {
+    chainMethod(RollClass.prototype,'toMessage',`CONFIG.Dice.rolls[${CONFIG.Dice.rolls.indexOf(RollClass)}].prototype.toMessage`,original=>wrapMirrorMessage(original, {
       request: async packet=>{try{return await request(packet);}catch(error){console.error(ID+' | Mirror Image automatic resolution',error);return {review:'Automatic resolution unavailable: '+error.message+'. This is a client connection failure, not a GM decision.'};}},
       postChance: (rollData, message, speaker, result) => ChatMessage.create({speaker,
         content: mirrorChanceCardHTML(result), style: CONST.CHAT_MESSAGE_STYLES.OTHER,
         rolls: [Roll.fromData(rollData)], blind: !!message?.blind, whisper: message?.whisper ?? [],
         flags: {[ID]: {mirrorChanceFor: message?.id, mirrorChanceResult: result, mirrorCompact: true}}})
-    });
+    }));
   });
   const render = (message, html) => {
     const root = typeof html?.querySelector==='function' ? html : html?.[0];
