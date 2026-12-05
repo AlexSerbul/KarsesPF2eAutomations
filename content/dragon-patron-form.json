@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "name": "Dragon Patron Form",
   "items": [
     {
@@ -1143,6 +1143,54 @@
               "endsOnHostileAction": false
             },
             "disappearanceSpell": true
+          }
+        }
+      }
+    },
+    {
+      "key": "counter-grab-effect",
+      "data": {
+        "name": "Effect: Counter-Grapple",
+        "type": "effect",
+        "img": "systems/pf2e/icons/conditions/grabbed.webp",
+        "system": {
+          "slug": "effect-counter-grapple",
+          "level": {
+            "value": 0
+          },
+          "description": {
+            "value": "<p>The target of a critically failed Grapple chose to grab the attacker. Ends at the end of the grappler’s next turn, on their movement, or when the grabbed creature Escapes.</p>"
+          },
+          "duration": {
+            "value": 1,
+            "unit": "rounds",
+            "expiry": "turn-end",
+            "sustained": false
+          },
+          "start": {
+            "value": 0,
+            "initiative": null
+          },
+          "rules": [
+            {
+              "key": "GrantItem",
+              "uuid": "Compendium.pf2e.conditionitems.Item.kWc1fhmv9LBiTuei",
+              "onDeleteActions": {
+                "grantee": "cascade",
+                "granter": "cascade"
+              }
+            }
+          ],
+          "tokenIcon": {
+            "show": true
+          },
+          "traits": {
+            "value": []
+          },
+          "publication": {
+            "title": "KarsesPF2eAutomations",
+            "license": "ORC",
+            "remaster": true
           }
         }
       }

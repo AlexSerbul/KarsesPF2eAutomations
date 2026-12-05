@@ -1,3 +1,4 @@
+import {trackSpellCasts} from './spell-casts.mjs';
 import {contentUUID} from './content.mjs';
 import {MODULE_ID as ID} from "./settings.mjs";
 
@@ -32,31 +33,29 @@ export async function endHostileInvisibility(actor) {
   if (ids.length) await actor.deleteEmbeddedDocuments("Item", ids);
 }
 
+export function linkedInvisibilityDescription(item){const slug=item.slug??item.system?.slug,key=slug==='invisibility'?'spell-effect-invisibility':slug==='disappearance'?'spell-effect-disappearance':null;if(!key)return;const link=contentUUID(key);if(!item.system.description.value.includes(link))item.system.description.value+='\n<p>@UUID['+link+']{'+(slug==='invisibility'?'Spell Effect: Invisibility':'Spell Effect: Disappearance')+'}</p>';}
+
 export function installInvisibility() {
   const authority = () => game.user.isGM && game.users.activeGM?.id === game.user.id;
-  const spellCast = message => message.item?.type === "spell" && ["invisibility", "disappearance"].includes(message.item.slug)
-    && !(message.rolls?.length) && (!message.flags?.pf2e?.context?.type || message.flags.pf2e.context.type === "spell-cast");
+  const matches=item=>item?.type==='spell'&&['invisibility','disappearance'].includes(item.slug??item.system?.slug);
+  trackSpellCasts({matches});
+  Hooks.on('ready',()=>{const Spell=CONFIG.PF2E?.Item?.documentClasses?.spell;if(!Spell)return;const original=Spell.prototype.prepareDerivedData;Spell.prototype.prepareDerivedData=function(...args){const result=original.apply(this,args);linkedInvisibilityDescription(this);return result;};for(const actor of game.actors??[])for(const item of actor.itemTypes?.spell??[])linkedInvisibilityDescription(item);for(const item of game.items??[])if(item.type==='spell')linkedInvisibilityDescription(item);});
   Hooks.on("createChatMessage", message => {if(authority()&&message.flags?.pf2e?.context?.type==="attack-roll"&&message.actor)return enqueue(()=>endHostileInvisibility(message.actor));});
-  Hooks.on("preCreateChatMessage", message => {
-    if (!game.settings.get(ID, "invisibilityEnabled") || !spellCast(message)) return;
-    if (!game.users.activeGM) ui.notifications.warn("Invisibility/Disappearance automation needs an active GM.");
-    // Snapshot on the casting client: the GM's own current targets are irrelevant.
-    message.updateSource({["flags." + ID + ".invisibilityCastTargets"]:
-      Array.from(game.user.targets ?? []).map(token => (token.document ?? token).uuid)});
-  });
   Hooks.on("createChatMessage", message => {
-    if (!authority() || !game.settings.get(ID, "stealthEnabled") || !spellCast(message)) return;
+    if (!authority() || !game.settings.get(ID, "invisibilityEnabled") || !message.getFlag(ID, "nativeSpellCast")) return;
     return enqueue(async () => {
       if (message.getFlag(ID, "invisibilityCastProcessed")) return;
-      const targets = message.getFlag(ID, "invisibilityCastTargets") ?? [];
+      const cast=message.getFlag(ID,'nativeSpellCast');if(!['invisibility','disappearance'].includes(cast.slug))return;
+      const caster=message.actor??await fromUuid(cast.actor),author=message.author;if(!author||!caster||(author.isGM!==true&&!caster.testUserPermission?.(author,'OWNER')))return;
+      const targets=cast.targets??[];
       if (targets.length !== 1) {
         ui.notifications.warn("Karses PF2e Automations: target exactly one creature before casting Invisibility or Disappearance. No effect was applied.");
         return;
       }
       const target = await fromUuid(targets[0]);
       if (!target?.actor?.isOfType?.("creature")) return;
-      const rank = Number(message.flags?.pf2e?.origin?.castRank ?? message.item.rank ?? 2);
-      if (!Number.isInteger(rank) || rank < (message.item.slug === "disappearance" ? 8 : 2) || rank > 10) return;
+      const rank = Number(cast.rank);
+      if (!Number.isInteger(rank) || rank < (cast.slug === "disappearance" ? 8 : 2) || rank > 10) return;
       const source = message.uuid ?? message.id;
       if ((target.actor.itemTypes?.effect ?? []).some(item => managed(item)?.source === source)) {
         await message.setFlag(ID, "invisibilityCastProcessed", true); return;

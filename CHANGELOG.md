@@ -1,3 +1,12 @@
+# 1.1.0 — 2026-12-05
+
+- Add Guiding Shot with a ranged-weapon/MAP picker followed by the native Strike dialog. On a hit, mark the target with the native Guiding Shot effect. Grant the next other creature +1 circumstance (+2 on critical hit), consuming the opening on an attack attempt. Serialize concurrent claims and release canceled rolls.
+- Add Targeting Strike precision and Fortunate Blow fortune only after native damage application reduces HP or temporary HP. Use the native Targeting Strike effect in an attack-bound contextual clone. Preserve typed stacking, fortune/misfortune, native damage and kept-result reroll options. Expire unused openings at the origin’s next turn, or after one round of world time outside combat. Do not automate unrelated Set-Up Strike activations.
+- Share actual spell-cast tracking between Dragon Patron Form, Invisibility and Disappearance across native PF2e casting APIs. Fix the unregistered stealthEnabled setting reference in Invisibility. Use the casting client’s target snapshot, validate the caster, deduplicate effects and ignore description-only chat. Native spell descriptions show the existing reusable effect links without replacing system compendium documents.
+- Add GM critical-failure review popups for Grapple and Trip. Offer native counter-grab, Prone and applicable weapon-drop choices. Preserve existing conditions from other providers, reject stale popups after rerolls, and undo only owned changes. Counter-grabs grant native Grabbed and end on Escape, grappler movement or native duration expiry. Store the fixed grant template in the module compendium.
+- Retain all native dragon forms, damage groups and green matching-tradition highlights. Prefer a validated choice catalogue from the installed native Dragon Form effect, with the bundled 40-choice snapshot as fallback.
+- Keep native Spiritual Secret unchanged. Validation: 84 automated checks pass; native pack extraction confirms six Items and three internal shortcuts. Live multiplayer, HUD and GPU acceptance remains pending.
+
 # 1.0.3 — 2026-12-05
 
 - Fix automatic Dragon Patron Form on the native casting API that does not pass actualCast. Scope detection to successful spellcasting-entry message creation; failed slot consumption and ordinary send-to-chat do not transform. Recognize existing custom copies retaining the vanilla dragon-form slug.
