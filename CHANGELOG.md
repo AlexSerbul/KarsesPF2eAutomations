@@ -1,3 +1,10 @@
+# 1.0.3 — 2026-12-05
+
+- Fix automatic Dragon Patron Form on the native casting API that does not pass actualCast. Scope detection to successful spellcasting-entry message creation; failed slot consumption and ordinary send-to-chat do not transform. Recognize existing custom copies retaining the vanilla dragon-form slug.
+- Expand the selector to all 40 native dragon/breath choices. Retain collapsible damage groups and highlight matching casting-entry traditions in green without hiding other forms. Preserve native line/cone breath descriptions and tradition resistance.
+- Update managed existing spell tables and effect choice catalogues while retaining IDs, rank and other statistics.
+- Validation: 67 tests pass, including installed entry-to-effect casting without actualCast, rank 10, four casting traditions, selection and migration. Live Foundry acceptance remains pending.
+
 # 1.0.2 — 2026-12-05
 
 - Prevent chat flavor/result updates from repeating fear effects or opening another Scare to Death save. Guard automatic and manual save prompts with the same transaction revision. Preserve native kept rerolls.

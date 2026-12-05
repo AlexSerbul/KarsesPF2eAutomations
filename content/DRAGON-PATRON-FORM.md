@@ -20,23 +20,11 @@ Find it in **Compendium Packs → Karses PF2e Automations — Homebrew**, alongs
 | Tail reach | 10 ft | 15 ft | 20 ft |
 | Breath | 10d6 | 14d6 | 18d6 |
 
-The fly bonus is one status modifier: +20 at rank 8 or +40 at rank 10, on top of the 100-foot base. They do not stack with one another. Breath retains a 30-foot cone, two-action cost, basic save against the caster's spell DC and 1d4-round recharge. Resistance and special movement rates remain unchanged. The original spell traditions remain available; only the available dragon forms are restricted.
+The fly bonus is one status modifier: +20 at rank 8 or +40 at rank 10, on top of the 100-foot base. They do not stack with one another. Breath uses the chosen dragon’s 30-foot cone or 100-foot line, two-action cost, basic save against the caster's spell DC and 1d4-round recharge. Resistance and special movement rates remain unchanged. All four casting traditions and all 40 native form/breath choices are available.
 
-## Occult forms only
+## Dragon choices
 
-| Form | Additional movement | Breath damage | Basic save |
-|---|---|---|---|
-| Conspirator | Climb 40 ft | Poison | Fortitude |
-| Despair | — | Sonic | Will |
-| Mocking | — | Bludgeoning | Reflex |
-| Omen | — | Mental | Will |
-| Sage | — | Mental | Will |
-| Sovereign | — | Mental | Will |
-| Umbral | — | Void | Reflex |
-| Vizier | Swim 60 ft | Fire | Reflex |
-| Whisper | — | Mental | Will |
-
-Access to a form still follows GM availability; listing it does not grant access to every uncommon dragon automatically. No non-occult forms appear in the spell's table or the form picker's choices.
+The selector includes the original Dragon Form choices, grouped by damage type in collapsible sections. Green choices match the tradition of the spellcasting entry used for this cast. Other traditions remain selectable. Matching-tradition resistances continue to use the native rules. Access to uncommon forms still requires GM approval.
 
 ## Balance reasoning
 
@@ -46,7 +34,7 @@ The new rank matches Nature Incarnate's AC, attack modifier, Athletics and tempo
 
 - Dragon Form and Nature Incarnate, Pathfinder Player Core; dragon options as represented in the official community-maintained [PF2e Foundry system](https://github.com/foundryvtt/pf2e), source snapshot `397f125`.
 - Native spell, action and effect data are adapted under their existing ORC/Apache notices, included in **ORC-NOTICE.md** and **PF2E-LICENSE.txt**. Icons reference the user's existing Foundry installation; artwork is not redistributed.
-- The new name, occult-only presentation and 10th-rank expansion are module homebrew, not an official Paizo spell.
+- The new name, expanded form selector and 10th-rank expansion are module homebrew, not an official Paizo spell.
 
 Automated checks validate rank data, nine-form restriction, link rewriting, import permissions, repeat imports and partial-import repair. Live PF2e character-sheet automation and balance playtesting remain separate.
 

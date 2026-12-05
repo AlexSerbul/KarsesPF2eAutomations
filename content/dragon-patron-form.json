@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "name": "Dragon Patron Form",
   "items": [
     {
@@ -16,7 +16,7 @@
           "damage": {},
           "defense": null,
           "description": {
-            "value": "<p>Calling upon the occult power of your dragon patron, you gain a Large dragon battle form. When you Cast this Spell, choose one of the occult dragon types listed below to which your GM allows access. While in this form, you gain the dragon trait. You have hands in this battle form and can take manipulate actions. You can Dismiss the spell.</p>\n<p>You gain the following statistics and abilities regardless of which battle form you choose:</p><ul><li><p>AC = 18 + your level. Ignore your armor's check penalty and Speed reduction.</p></li><li><p>10 temporary Hit Points.</p></li><li><p>Speed 40 feet, fly 100 feet. You gain any of the following Speeds the chosen dragon has, but with the listed amount: burrow 20 feet, climb 40 feet, swim 60 feet.</p></li><li><p>Resistance 10 against the damage type of your Dragon Breath (see below).</p></li><li><p>Darkvision and imprecise scent 60 feet.</p></li><li><p>The following unarmed melee attacks, which are the only attacks you can Strike with. You're trained with them. Your attack modifier is +22, and your damage bonus is +6. These attacks are Strength based (for the purpose of the enfeebled condition, for example). If your unarmed attack modifier is higher, you can use it instead. See below for more on these attacks.</p><ul><li><p><strong>Melee</strong> <span class=\"action-glyph\">1</span> jaws, <strong>Damage</strong> 2d12 piercing plus 2d6 damage of the same damage type as your Dragon Breath (see below);</p></li><li><p><strong>Melee</strong> <span class=\"action-glyph\">1</span> claw (agile), <strong>Damage</strong> 3d10 slashing;</p></li><li><p><strong>Melee</strong> <span class=\"action-glyph\">1</span> tail (reach 10 feet), <strong>Damage</strong> 3d10 bludgeoning.</p></li></ul></li><li><p>Athletics modifier of +23, unless your own is higher.</p></li><li><p><strong>Dragon Breath</strong> <span class=\"action-glyph\">2</span> You exhale deadly magical energy in an area, dealing 10d6 damage to each creature in the area with a basic save against your spell DC. The shape, damage type, and save type match that of your chosen dragon's breath. If the chosen dragon's breath can deal more than one type of damage, choose one when you cast <em>dragon patron form</em>. The shape is a 30-foot cone or a 100-foot line. Once activated, Dragon Breath can't be used again for 1d4 rounds. Dragon Breath has the tradition trait matching the type of dragon and the damage trait matching the type of damage it deals, if applicable.</p></li><li><p><strong>Tradition Resistance</strong> If the dragon's magical tradition matches that of your dragon form spell, you gain the listed ability. <strong>Arcane</strong> resistance 5 against magic; <strong>divine</strong> resistance 10 to spirit, vitality, and void; <strong>occult</strong> resistance 10 to mental; <strong>primal</strong> resistance 5 to physical damage.</p></li></ul><table border=\"1\" class=\"pf2e lost-omens\"><thead><tr style=\"text-align:right\"><th>Dragon</th><th>Tradition</th><th>Speeds</th><th>Dragon Breath</th><th>Saving Throw</th></tr></thead><tbody><tr><td>Conspirator</td><td>Occult</td><td>Climb</td><td>Cone of poison</td><td>Fortitude</td></tr><tr><td>Despair</td><td>Occult</td><td>—</td><td>Cone of sonic</td><td>Will</td></tr><tr><td>Mocking</td><td>Occult</td><td>—</td><td>Cone of bludgeoning</td><td>Reflex</td></tr><tr><td>Omen</td><td>Occult</td><td>—</td><td>Cone of mental</td><td>Will</td></tr><tr><td>Sage</td><td>Occult</td><td>—</td><td>Cone of mental</td><td>Will</td></tr><tr><td>Sovereign</td><td>Occult</td><td>—</td><td>Cone of mental</td><td>Will</td></tr><tr><td>Umbral</td><td>Occult</td><td>—</td><td>Cone of void</td><td>Reflex</td></tr><tr><td>Vizier</td><td>Occult</td><td>Swim</td><td>Cone of fire</td><td>Reflex</td></tr><tr><td>Whisper</td><td>Occult</td><td>—</td><td>Cone of mental</td><td>Will</td></tr></tbody></table><hr /><p><strong>Heightened (8th)</strong> Your battle form is Huge, you gain a +20-foot status bonus to your fly Speed, and your attacks have 10-foot reach (or 15-foot reach if they previously had 10-foot reach). You instead gain AC = 21 + your level, 15 temporary HP, an attack modifier of +28, a damage bonus of +12, and Athletics +28. Your Dragon Breath deals an additional 4d6 damage.</p>\n<p><strong>Heightened (10th)</strong> Your battle form is Gargantuan (20-foot space), you gain a +40-foot status bonus to your fly Speed, and your jaws and claws have 15-foot reach (20 feet for your tail). You instead gain AC = 25 + your level, 30 temporary HP, an attack modifier of +34, a damage bonus of +18, and Athletics +36. Your Dragon Breath deals 18d6 damage.</p>\n<p><em>Homebrew. Based on Dragon Form; the 10th-rank combat values are benchmarked against Nature Incarnate. This is not an official Paizo spell. Its original spell traditions are retained; its available dragon forms are occult only.</em></p><p>The module applies one Dragon Patron Form effect when you Cast this Spell and asks which dragon you become. Its statistics use the cast rank. @UUID[@KWM[dragon-patron-form-effect]]{Dragon Patron Form effect}</p>"
+            "value": "<p>Calling upon the occult power of your dragon patron, you gain a Large dragon battle form. When you Cast this Spell, choose one of the dragon types listed below to which your GM allows access. While in this form, you gain the dragon trait. You have hands in this battle form and can take manipulate actions. You can Dismiss the spell.</p>\n<p>You gain the following statistics and abilities regardless of which battle form you choose:</p><ul><li><p>AC = 18 + your level. Ignore your armor's check penalty and Speed reduction.</p></li><li><p>10 temporary Hit Points.</p></li><li><p>Speed 40 feet, fly 100 feet. You gain any of the following Speeds the chosen dragon has, but with the listed amount: burrow 20 feet, climb 40 feet, swim 60 feet.</p></li><li><p>Resistance 10 against the damage type of your Dragon Breath (see below).</p></li><li><p>Darkvision and imprecise scent 60 feet.</p></li><li><p>The following unarmed melee attacks, which are the only attacks you can Strike with. You're trained with them. Your attack modifier is +22, and your damage bonus is +6. These attacks are Strength based (for the purpose of the enfeebled condition, for example). If your unarmed attack modifier is higher, you can use it instead. See below for more on these attacks.</p><ul><li><p><strong>Melee</strong> <span class=\"action-glyph\">1</span> jaws, <strong>Damage</strong> 2d12 piercing plus 2d6 damage of the same damage type as your Dragon Breath (see below);</p></li><li><p><strong>Melee</strong> <span class=\"action-glyph\">1</span> claw (agile), <strong>Damage</strong> 3d10 slashing;</p></li><li><p><strong>Melee</strong> <span class=\"action-glyph\">1</span> tail (reach 10 feet), <strong>Damage</strong> 3d10 bludgeoning.</p></li></ul></li><li><p>Athletics modifier of +23, unless your own is higher.</p></li><li><p><strong>Dragon Breath</strong> <span class=\"action-glyph\">2</span> You exhale deadly magical energy in an area, dealing 10d6 damage to each creature in the area with a basic save against your spell DC. The shape, damage type, and save type match that of your chosen dragon's breath. If the chosen dragon's breath can deal more than one type of damage, choose one when you cast <em>dragon patron form</em>. The shape is a 30-foot cone or a 100-foot line. Once activated, Dragon Breath can't be used again for 1d4 rounds. Dragon Breath has the tradition trait matching the type of dragon and the damage trait matching the type of damage it deals, if applicable.</p></li><li><p><strong>Tradition Resistance</strong> If the dragon's magical tradition matches that of your dragon form spell, you gain the listed ability. <strong>Arcane</strong> resistance 5 against magic; <strong>divine</strong> resistance 10 to spirit, vitality, and void; <strong>occult</strong> resistance 10 to mental; <strong>primal</strong> resistance 5 to physical damage.</p></li></ul><table border=\"1\" class=\"pf2e lost-omens\"><thead><tr style=\"text-align:right\"><th>Dragon</th><th>Tradition</th><th>Speeds</th><th>Dragon Breath</th><th>Saving Throw</th></tr></thead><tbody><tr><td>Adamantine</td><td>Primal</td><td>Burrow</td><td>Cone of bludgeoning</td><td>Reflex</td></tr><tr><td>Barrage</td><td>Arcane</td><td>—</td><td>Cone of force</td><td>Reflex</td></tr><tr><td>Bog</td><td>Primal</td><td>Swim</td><td>Cone of acid</td><td>Reflex</td></tr><tr><td>Brine</td><td>Primal</td><td>Swim</td><td>Line of bludgeoning</td><td>Reflex</td></tr><tr><td>Cinder</td><td>Primal</td><td>—</td><td>Cone of fire</td><td>Reflex</td></tr><tr><td>Cloud</td><td>Primal</td><td>—</td><td>Cone of electricity</td><td>Reflex</td></tr><tr><td>Conspirator</td><td>Occult</td><td>Climb</td><td>Cone of poison</td><td>Fortitude</td></tr><tr><td>Coral</td><td>Primal</td><td>Swim</td><td>Line of bludgeoning</td><td>Reflex</td></tr><tr><td>Crystal</td><td>Primal</td><td>—</td><td>Cone of piercing</td><td>Reflex</td></tr><tr><td>Delight</td><td>Divine</td><td>—</td><td>Cone of spirit</td><td>Reflex</td></tr><tr><td>Despair</td><td>Occult</td><td>—</td><td>Cone of sonic</td><td>Will</td></tr><tr><td>Diabolic</td><td>Divine</td><td>—</td><td>Cone of fire</td><td>Reflex</td></tr><tr><td>Empyreal</td><td>Divine</td><td>—</td><td>Cone of spirit</td><td>Reflex</td></tr><tr><td>Executor</td><td>Divine</td><td>—</td><td>Cone of sonic</td><td>Reflex</td></tr><tr><td>Forest</td><td>Primal</td><td>—</td><td>Cone of piercing</td><td>Reflex</td></tr><tr><td>Fortune</td><td>Arcane</td><td>—</td><td>Cone of force</td><td>Reflex</td></tr><tr><td>Horned</td><td>Primal</td><td>Swim</td><td>Cone of poison</td><td>Fortitude</td></tr><tr><td>Magma</td><td>Primal</td><td>Burrow</td><td>Cone of fire</td><td>Reflex</td></tr><tr><td>Mirage</td><td>Arcane</td><td>Climb</td><td>Cone of mental</td><td>Will</td></tr><tr><td>Mocking</td><td>Occult</td><td>—</td><td>Cone of bludgeoning</td><td>Reflex</td></tr><tr><td>Oath</td><td>Divine</td><td>—</td><td>Cone of spirit</td><td>Will</td></tr><tr><td>Omen</td><td>Occult</td><td>—</td><td>Cone of mental</td><td>Will</td></tr><tr><td>Phase</td><td>Arcane</td><td>—</td><td>Cone of force</td><td>Reflex</td></tr><tr><td>Requiem</td><td>Divine</td><td>Swim</td><td>Line of spirit</td><td>Will</td></tr><tr><td>Resurrection</td><td>Divine</td><td>—</td><td>Cone of void</td><td>Fortitude</td></tr><tr><td>Rime</td><td>Primal</td><td>Swim</td><td>Cone of cold</td><td>Reflex</td></tr><tr><td>Rune</td><td>Arcane</td><td>—</td><td>Cone of fire</td><td>Reflex</td></tr><tr><td>Sage</td><td>Occult</td><td>—</td><td>Cone of mental</td><td>Will</td></tr><tr><td>Sea</td><td>Arcane</td><td>Swim</td><td>Cone of bludgeoning</td><td>Reflex</td></tr><tr><td>Sky</td><td>Divine</td><td>—</td><td>Cone of electricity</td><td>Reflex</td></tr><tr><td>Sovereign</td><td>Occult</td><td>—</td><td>Cone of mental</td><td>Will</td></tr><tr><td>Stormcrown</td><td>Primal</td><td>—</td><td>Line of electricity</td><td>Reflex</td></tr><tr><td>Time</td><td>Arcane</td><td>—</td><td>Cone of force</td><td>Will</td></tr><tr><td>Umbral</td><td>Occult</td><td>—</td><td>Cone of void</td><td>Reflex</td></tr><tr><td>Underworld</td><td>Arcane</td><td>Burrow</td><td>Cone of fire</td><td>Reflex</td></tr><tr><td>Vizier</td><td>Occult</td><td>Swim</td><td>Cone of fire</td><td>Reflex</td></tr><tr><td>Vorpal</td><td>Arcane</td><td>—</td><td>Cone of void</td><td>Will</td></tr><tr><td>Wailing</td><td>Arcane</td><td>—</td><td>Cone of sonic</td><td>Fortitude</td></tr><tr><td>Whisper</td><td>Occult</td><td>—</td><td>Cone of mental</td><td>Will</td></tr><tr><td>Wish</td><td>Arcane</td><td>Climb</td><td>Cone of mental</td><td>Will</td></tr></tbody></table><hr /><p><strong>Heightened (8th)</strong> Your battle form is Huge, you gain a +20-foot status bonus to your fly Speed, and your attacks have 10-foot reach (or 15-foot reach if they previously had 10-foot reach). You instead gain AC = 21 + your level, 15 temporary HP, an attack modifier of +28, a damage bonus of +12, and Athletics +28. Your Dragon Breath deals an additional 4d6 damage.</p>\n<p><strong>Heightened (10th)</strong> Your battle form is Gargantuan (20-foot space), you gain a +40-foot status bonus to your fly Speed, and your jaws and claws have 15-foot reach (20 feet for your tail). You instead gain AC = 25 + your level, 30 temporary HP, an attack modifier of +34, a damage bonus of +18, and Athletics +36. Your Dragon Breath deals 18d6 damage.</p>\n<p><em>Homebrew. Based on Dragon Form; the 10th-rank combat values are benchmarked against Nature Incarnate. This is not an official Paizo spell. Its original spell traditions are retained; its available dragon forms match Dragon Form.</em></p><p>The module applies one Dragon Patron Form effect when you Cast this Spell and asks which dragon you become. Its statistics use the cast rank. @UUID[@KWM[dragon-patron-form-effect]]{Dragon Patron Form effect}</p>"
           },
           "duration": {
             "sustained": false,
@@ -98,7 +98,7 @@
         "name": "Spell Effect: Dragon Patron Form",
         "system": {
           "description": {
-            "value": "<p>Granted automatically when you Cast @UUID[@KWM[dragon-patron-form]]{Dragon Patron Form}. Choose an occult dragon using the native form selector. One effect handles cast ranks 6–10, including 100/120/140-foot flight at ranks 6/8/10. The effect retains the native Dragon Form token-change predicate.</p>"
+            "value": "<p>Granted automatically when you Cast @UUID[@KWM[dragon-patron-form]]{Dragon Patron Form}. Choose a dragon using the damage-grouped form selector. One effect handles cast ranks 6–10, including 100/120/140-foot flight at ranks 6/8/10. The effect retains the native Dragon Form token-change predicate.</p>"
           },
           "duration": {
             "expiry": "turn-start",
@@ -119,7 +119,97 @@
             {
               "choices": [
                 {
-                  "label": "Conspirator",
+                  "label": "PF2E.Dragon.Adamantine",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "bludgeoning",
+                    "dragonType": "adamantine",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": 20,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "primal"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Barrage",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "force",
+                    "dragonType": "barrage",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "arcane"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Bog",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "acid",
+                    "dragonType": "bog",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": 60
+                    },
+                    "tradition": "primal"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Brine",
+                  "value": {
+                    "breathShape": "line",
+                    "damageType": "bludgeoning",
+                    "dragonType": "brine",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": 60
+                    },
+                    "tradition": "primal"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Cinder",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "fire",
+                    "dragonType": "cinder",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "primal"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Cloud",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "electricity",
+                    "dragonType": "cloud",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "primal"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Conspirator",
                   "value": {
                     "breathShape": "cone",
                     "damageType": "poison",
@@ -134,12 +224,57 @@
                   }
                 },
                 {
-                  "label": "Despair",
+                  "label": "PF2E.Dragon.Coral",
+                  "value": {
+                    "breathShape": "line",
+                    "damageType": "bludgeoning",
+                    "dragonType": "coral",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": 60
+                    },
+                    "tradition": "primal"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Crystal",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "piercing",
+                    "dragonType": "crystal",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "primal"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Delight",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "spirit",
+                    "dragonType": "delight",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "divine"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Despair",
                   "value": {
                     "breathShape": "cone",
                     "damageType": "sonic",
                     "dragonType": "despair",
-                    "saveType": "will",
+                    "saveType": "reflex",
                     "speeds": {
                       "burrow": null,
                       "climb": null,
@@ -149,7 +284,127 @@
                   }
                 },
                 {
-                  "label": "Mocking",
+                  "label": "PF2E.Dragon.Diabolic",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "fire",
+                    "dragonType": "diabolic",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "divine"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Empyreal",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "spirit",
+                    "dragonType": "empyreal",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "divine"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Executor",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "sonic",
+                    "dragonType": "executor",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "divine"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Forest",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "piercing",
+                    "dragonType": "forest",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "primal"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Fortune",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "force",
+                    "dragonType": "fortune",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "arcane"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Horned",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "poison",
+                    "dragonType": "horned",
+                    "saveType": "fortitude",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": 60
+                    },
+                    "tradition": "primal"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Magma",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "fire",
+                    "dragonType": "magma",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": 20,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "primal"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Mirage",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "mental",
+                    "dragonType": "mirage",
+                    "saveType": "will",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": 40,
+                      "swim": null
+                    },
+                    "tradition": "arcane"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Mocking",
                   "value": {
                     "breathShape": "cone",
                     "damageType": "bludgeoning",
@@ -164,7 +419,22 @@
                   }
                 },
                 {
-                  "label": "Omen",
+                  "label": "PF2E.Dragon.Oath",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "spirit",
+                    "dragonType": "oath",
+                    "saveType": "will",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "divine"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Omen",
                   "value": {
                     "breathShape": "cone",
                     "damageType": "mental",
@@ -179,7 +449,82 @@
                   }
                 },
                 {
-                  "label": "Sage",
+                  "label": "PF2E.Dragon.Phase",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "force",
+                    "dragonType": "phase",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "arcane"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Requiem",
+                  "value": {
+                    "breathShape": "line",
+                    "damageType": "spirit",
+                    "dragonType": "requiem",
+                    "saveType": "will",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": 60
+                    },
+                    "tradition": "divine"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Resurrection",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "void",
+                    "dragonType": "resurrection",
+                    "saveType": "fortitude",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "divine"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Rime",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "cold",
+                    "dragonType": "rime",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": 60
+                    },
+                    "tradition": "primal"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Rune",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "fire",
+                    "dragonType": "rune",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "arcane"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Sage",
                   "value": {
                     "breathShape": "cone",
                     "damageType": "mental",
@@ -194,7 +539,37 @@
                   }
                 },
                 {
-                  "label": "Sovereign",
+                  "label": "PF2E.Dragon.Sea",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "bludgeoning",
+                    "dragonType": "sea",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": 60
+                    },
+                    "tradition": "arcane"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Sky",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "electricity",
+                    "dragonType": "sky",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "divine"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Sovereign",
                   "value": {
                     "breathShape": "cone",
                     "damageType": "mental",
@@ -209,7 +584,37 @@
                   }
                 },
                 {
-                  "label": "Umbral",
+                  "label": "PF2E.Dragon.Stormcrown",
+                  "value": {
+                    "breathShape": "line",
+                    "damageType": "electricity",
+                    "dragonType": "stormcrown",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "primal"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Time",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "force",
+                    "dragonType": "time",
+                    "saveType": "will",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "arcane"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Umbral",
                   "value": {
                     "breathShape": "cone",
                     "damageType": "void",
@@ -224,7 +629,22 @@
                   }
                 },
                 {
-                  "label": "Vizier",
+                  "label": "PF2E.Dragon.Underworld",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "fire",
+                    "dragonType": "underworld",
+                    "saveType": "reflex",
+                    "speeds": {
+                      "burrow": 20,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "arcane"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Vizier",
                   "value": {
                     "breathShape": "cone",
                     "damageType": "fire",
@@ -239,7 +659,37 @@
                   }
                 },
                 {
-                  "label": "Whisper",
+                  "label": "PF2E.Dragon.Vorpal",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "void",
+                    "dragonType": "vorpal",
+                    "saveType": "will",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "arcane"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Wailing",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "sonic",
+                    "dragonType": "wailing",
+                    "saveType": "fortitude",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": null,
+                      "swim": null
+                    },
+                    "tradition": "arcane"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Whisper",
                   "value": {
                     "breathShape": "cone",
                     "damageType": "mental",
@@ -251,6 +701,21 @@
                       "swim": null
                     },
                     "tradition": "occult"
+                  }
+                },
+                {
+                  "label": "PF2E.Dragon.Wish",
+                  "value": {
+                    "breathShape": "cone",
+                    "damageType": "mental",
+                    "dragonType": "wish",
+                    "saveType": "will",
+                    "speeds": {
+                      "burrow": null,
+                      "climb": 40,
+                      "swim": null
+                    },
+                    "tradition": "arcane"
                   }
                 }
               ],
@@ -490,7 +955,7 @@
               "property": "description",
               "value": [
                 {
-                  "text": "<p>Exhale a @Template[type:cone|distance:30] of occult draconic power, dealing @Damage[10d6[untyped]|options:area-damage] damage with a @Check[{item|flags.pf2e.rulesSelections.dragonForm.saveType}|against:spell|basic] save against your spell DC. After using this action, wait [[/gmr 1d4 #Recharge Dragon Breath]]{1d4 rounds} before using it again. The form effect applies heightened dice and the chosen damage type.</p>"
+                  "text": "PF2E.SpecificRule.DragonForm.DragonBreath.{item|flags.pf2e.rulesSelections.dragonForm.breathShape}.{item|flags.pf2e.rulesSelections.dragonForm.saveType}"
                 }
               ]
             },

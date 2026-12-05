@@ -2,3 +2,4 @@
 .kwm-mirror-outcome.success,.kwm-mirror-outcome.criticalSuccess{color:green}.kwm-mirror-outcome.failure,.kwm-mirror-outcome.criticalFailure{color:firebrick}
 
 .kpa-dragon-groups details{border:1px solid var(--color-border-light-2,#76578d);border-radius:6px;margin:6px 0;padding:6px 10px}.kpa-dragon-groups summary{cursor:pointer;font-weight:bold}.kpa-dragon-groups summary span{opacity:.65;font-weight:normal}.kpa-dragon-groups details>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding-top:8px}.kpa-dragon-groups label{display:flex;align-items:center;gap:7px;cursor:pointer;padding:4px;border-radius:4px}.kpa-dragon-groups label:has(input:checked){background:#875daf35}
+.kpa-dragon-groups .kpa-tradition-match{color:#18743d;background:#4faf6530;border:1px solid #3a9857}.kpa-tradition-badge{font-size:.72em;font-weight:bold;margin-left:auto}.theme-dark .kpa-dragon-groups .kpa-tradition-match{color:#8dedaa}
