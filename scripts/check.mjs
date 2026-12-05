@@ -1,0 +1,1 @@
+import {readdirSync} from 'node:fs';import {spawnSync} from 'node:child_process';for(const f of readdirSync('scripts').filter(f=>f.endsWith('.mjs'))){const r=spawnSync(process.execPath,['--check','scripts/'+f],{stdio:'inherit'});if(r.status)process.exit(r.status);}

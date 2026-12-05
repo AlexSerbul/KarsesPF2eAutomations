@@ -1,2 +1,35 @@
-# KarsesPF2eAutomations
-Spell and action automation for Pathfinder Second Edition in Foundry VTT.
+# KarsesPF2eAutomations 1.0.0
+
+Spell and feat automation for Pathfinder Second Edition in Foundry VTT 13 and newer. No artificial Foundry or PF2e upper-version cap. Current native API target: Foundry 14.371 / PF2e 8.7.x; future native API compatibility is not guaranteed.
+
+Install this manifest in Foundry's Add-on Modules screen:
+
+https://raw.githubusercontent.com/AlexSerbul/KarsesPF2eAutomations/main/module.json
+
+Activate **KarsesPF2eAutomations** in the world. Update the original module to **KarsesPF2eStealth&Cover 1.8.0** before enabling both, then reload every client. The old module retains its original ID and existing settings. It owns vision, detection, cover, doors, Seek/Search, Hide/Sneak and Avoid Notice. This module owns Dragon Patron Form, the fear feats, Mirror Image and Invisibility/Disappearance spell application. Native detection of invisible creatures remains in Stealth & Cover. Existing spell effects and native Mirror Image counters remain valid.
+
+## Fear feats
+
+PCs must own the feat and required proficiency. **Disturbing Knowledge** appears under **Occultism**, **Scare to Death** under **Intimidation**, in PF2e HUD's Skills sidebar. Control the acting token, target enemies and click the action. A player receives their own native roll dialog. The active GM validates the action and applies its result automatically; the player does not need ownership of the target. Public summaries omit target DCs and margins.
+
+Disturbing Knowledge uses one check against one enemy, or any selected enemies within 30 feet at legendary proficiency. Scare to Death requires a living target within 30 feet and mutual perception. Choose the spoken language; inability to hear or understand applies the native –4 circumstance penalty. Native action options, degree adjustments and incapacitation context are included. Frightened uses minimum values, not additive stacking. Confused and Fleeing use one-round native effects; native duration/expiry settings control removal.
+
+A Scare to Death critical success opens the target's **Fortitude dialog on the active GM client**. Its DC is the original Intimidation DC. Only critical failure kills, respecting death immunity; every other save result gives frightened 2 and fleeing for one round. Cancelling the initial dialog applies nothing. Cancelling the save leaves a GM-only resume button in the original result card.
+
+Native Hero Point and keep-best/keep-worst rerolls retain an action identifier in PF2e's roll options. The kept result replaces this automation's previous condition changes and timed effects. Immunity is not duplicated; an obsolete save cannot resolve a newer action result. A changed condition belonging to another effect is preserved rather than overwritten. Reverting a lethal result removes the specific native ActiveEffect created by this automation, preserving other death sources. An active GM is required.
+
+**Terrified Retreat** extends the existing native Demoralize action. Owning the feat and critically succeeding against a strictly lower-level creature adds **Fleeing for one round**. Equal/higher-level creatures and normal successes do not qualify. Kept rerolls replace only this add-on's Fleeing effect. Base Demoralize frightened/immunity handling stays with the existing native/automation provider; this add-on does not add another Demoralize button or duplicate those effects.
+
+## Dragon Patron Form
+
+Open **Compendium Packs → Karses PF2e Automations — Homebrew**. The spell, its single scaling effect, linked breath action and reusable Invisibility/Disappearance helper effects are bundled in this native compendium. There is no settings import button. Drag **Dragon Patron Form** from the pack into the PC's spellcasting entry. **Cast** it normally; sending its description to chat alone does not transform the caster.
+
+The casting owner receives the native dragon ChoiceSet prompt. The effect is loaded directly from the compendium and uses the actual cast rank, with 100/120/140-foot flight at ranks 6/8/10 and only nine occult dragon choices. Its native Dragon Form roll option preserves existing token-image feats. [Statistics and homebrew balance notes](content/DRAGON-PATRON-FORM.md).
+
+Existing world and actor spell copies continue working: the GM's migration redirects known old helper links and grants to the stable compendium UUIDs, preserving item IDs, names, unrelated edits and existing actor effects. Existing world copies remain your copies; the module creates no new world library items or folders. New homebrew content belongs in the compendium.
+
+## Integration and validation
+
+This module can run independently. With Stealth & Cover active, a small versioned API reuses its exact sensory and flat-check calculations; those systems are not copied here. Mirror Image and flat checks retain their ordering when both modules are active, while Stealth & Cover retains standalone flat checks.
+
+47 automated Node tests pass, including a real official-CLI compile/extract round trip of all five compendium documents. Fixtures cover migration, rank scaling, native prompt arguments, authority, feat/range validation, result replacement, Hero Point references, obsolete saves, native condition ownership, spell cast filtering, Terrified Retreat and existing Mirror Image transitions. These do not certify live Foundry multiplayer, HUD or GPU rendering. Test live before a session. Content licensing notices are included under content/.

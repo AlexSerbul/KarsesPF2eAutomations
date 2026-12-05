@@ -1,0 +1,7 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {readFile,mkdir,mkdtemp,readdir} from 'node:fs/promises';import {compilePack,extractPack} from '@foundryvtt/foundryvtt-cli';import {fileURLToPath} from 'node:url';
+import {compendiumDocuments} from '../scripts/content.mjs';
+test('official Foundry compendium compiler/extractor round-trips all five homebrew documents and UUID links',async()=>{
+ const root=new URL('../',import.meta.url);await mkdir(new URL('dist/',root),{recursive:true});const tmp=await mkdtemp(fileURLToPath(new URL('dist/compendium-check-',root)));
+ const {writeFile}=await import('node:fs/promises');await mkdir(tmp+'/source');const bundle=JSON.parse(await readFile(new URL('content/dragon-patron-form.json',root),'utf8')),docs=compendiumDocuments(bundle);for(const doc of docs)await writeFile(tmp+'/source/'+doc._id+'.json',JSON.stringify(doc));await compilePack(tmp+'/source',tmp+'/database');await extractPack(tmp+'/database',tmp+'/extracted');
+ const files=(await readdir(tmp+'/extracted')).filter(f=>f.endsWith('.json'));const restored=await Promise.all(files.map(f=>readFile(tmp+'/extracted/'+f,'utf8').then(JSON.parse)));assert.equal(restored.length,5);assert.deepEqual(restored.map(i=>i._id).sort(),docs.map(i=>i._id).sort());assert.equal(restored.filter(i=>i.system.slug==='spell-effect-dragon-patron-form').length,1);assert.doesNotMatch(JSON.stringify(restored),/@KWM\[/);
+});

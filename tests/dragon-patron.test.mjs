@@ -1,0 +1,24 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
+import {compendiumDocuments,contentUUID,legacyLinks,repairLegacyItem} from '../scripts/content.mjs';import {dragonEffectData,installDragonPatron} from '../scripts/dragon-patron.mjs';
+const ID='karses-pf2e-automations',OLD='multi-point-token-vision',bundle=JSON.parse(await readFile(new URL('../content/dragon-patron-form.json',import.meta.url),'utf8'));
+test('one canonical form effect has all heightened brackets, correct flight and compatibility predicate',()=>{
+ assert.equal(bundle.items.filter(i=>i.key==='dragon-patron-form-effect').length,1);const e=bundle.items.find(i=>i.data.type==='effect').data;
+ assert.deepEqual(e.system.rules.find(r=>r.key==='BattleForm').brackets.map(b=>b.start),[6,8,10]);assert.equal(e.system.rules.find(r=>r.key==='ChoiceSet').choices.length,9);
+ assert.ok(e.system.rules.some(r=>r.option==='self:effect:dragon-form'));assert.match(e.system.rules.find(r=>r.selector==='fly-speed').value,/@item.level, 10/);assert.doesNotMatch(JSON.stringify(bundle),/flags\.system\./);
+});
+test('compendium documents have fixed IDs and all links/grants stay in the module pack',()=>{const docs=compendiumDocuments(bundle);assert.equal(docs.length,5);assert.ok(docs.every(i=>i._id.length===16));assert.doesNotMatch(JSON.stringify(docs),/@KWM\[|"Item\./);assert.equal(docs.find(i=>i.type==='effect').system.rules.find(r=>r.key==='GrantItem').uuid,contentUUID('dragon-patron-form-breath'));});
+test('existing world and actor copies can redirect legacy links without changing names, IDs or unrelated statistics',()=>{const old={id:'old8',uuid:'Item.old8',flags:{[OLD]:{customContentKey:'dragon-patron-form-effect-8'}}};const links=legacyLinks([old]);const spell={id:'spell',name:'My custom name',system:{description:{value:'@UUID[Item.old8]'},level:{value:6}}};const update=repairLegacyItem(spell,links);assert.equal(update._id,'spell');assert.equal(update.system.description.value,'@UUID['+contentUUID('dragon-patron-form-effect')+']');assert.equal(update.system.level.value,6);assert.equal(spell.name,'My custom name');assert.equal(repairLegacyItem({...spell,system:update.system},links),null);});
+for(const rank of [6,7,8,9,10])test('cast rank '+rank+' uses same effect with native selection and origin context',()=>{
+ globalThis.game={time:{worldTime:123}};const template=structuredClone(bundle.items.find(i=>i.data.type==='effect').data);template.flags={pf2e:{rulesSelections:{dragonForm:'stale'}}};template.system.rules.find(r=>r.key==='ChoiceSet').selection='stale';
+ const message={id:'cast',uuid:'ChatMessage.cast',actor:{uuid:'Actor.pc'},item:{rank,uuid:'Actor.pc.Item.spell',attribute:'cha',spellcasting:{tradition:'occult',statistic:{attributeModifier:{value:6}}}},flags:{pf2e:{origin:{castRank:rank,rollOptions:['origin:action:slug:cast-a-spell']}}}};
+ const data=dragonEffectData(template,message);assert.equal(data.system.level.value,rank);assert.equal(data.system.context.origin.spellcasting.tradition,'occult');assert.equal(data.system.context.origin.actor,'Actor.pc');assert.equal(data.flags.pf2e.rulesSelections.dragonForm,undefined);assert.equal(data.system.rules.find(r=>r.key==='ChoiceSet').selection,undefined);assert.equal(data.flags[ID].dragonCast,message.uuid);
+});
+test('casting applies effect on owning player only, ordinary send-to-chat and duplicate cast events do nothing',async()=>{
+ const hooks=new Map(),created=[];globalThis.Hooks={on:(name,fn)=>hooks.set(name,fn)};const template={...structuredClone(bundle.items.find(i=>i.data.type==='effect').data),getFlag:()=> 'dragon-patron-form-effect',toObject:()=>structuredClone(bundle.items.find(i=>i.data.type==='effect').data)};
+ globalThis.fromUuid=async()=>template;
+ const actor={uuid:'Actor.pc',isOwner:true,itemTypes:{effect:[]},async createEmbeddedDocuments(_t,items){created.push(...items);const e={id:'effect',...items[0],flags:{...items[0].flags,pf2e:{rulesSelections:{dragonForm:'sage'}}},getFlag(ns,key){return this.flags[ns]?.[key];}};this.itemTypes.effect.push(e);return[e];},async deleteEmbeddedDocuments(){assert.fail('No previous effect');}};
+ globalThis.game={user:{id:'player'},settings:{get:()=>true},items:{find:()=>template},time:{worldTime:100}};globalThis.ui={notifications:{error:assert.fail}};installDragonPatron();
+ const message={id:'cast',actor,item:{type:'spell',slug:'dragon-patron-form',rank:10,uuid:'spell'},flags:{pf2e:{origin:{castRank:10,rollOptions:[]}}}};
+ await hooks.get('createChatMessage')(message,{},'player');assert.equal(created.length,0);message.flags.pf2e.origin.rollOptions=['origin:action:slug:cast-a-spell'];await hooks.get('createChatMessage')(message,{},'other');assert.equal(created.length,0);
+ await hooks.get('createChatMessage')(message,{},'player');await hooks.get('createChatMessage')(message,{},'player');assert.equal(created.length,1);
+});
