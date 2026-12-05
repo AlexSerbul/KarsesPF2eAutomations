@@ -1,3 +1,10 @@
+# 1.1.2 — 2026-12-05
+
+- Use authenticated private native-document replies by default for GM actions, including fear actions and Guiding Shot, matching the existing Mirror Image workflow. Do not register unused socket listeners in that mode. Requests still resolve automatically, without an approval dialog.
+- Avoid an additional full chat-history copy when Guiding Shot receives the native message array; inspect only its final 30 entries for the matching damage context.
+- Joint review with Stealth & Cover 1.9.0: retain one shared spell-cast tracker and the optional versioned detection/flat-check bridge. Exploration activation/check caching stays entirely in Stealth & Cover; this module installs no parallel Search/Avoid Notice handler. Preserve native roll prompts, outcome processing and reroll journals.
+- Validation: all 90 Automations tests and 518 Stealth & Cover tests pass, including default native replies with custom socket broadcasts unavailable, reply authorization and bounded Guiding Shot lookup reads. Syntax and native compendium/package checks pass. Live Foundry module-stack acceptance remains pending.
+
 # 1.1.1 — 2026-12-05
 
 - Replace Mirror Image’s separate custom-socket coordinator with the shared authenticated GM request service. Mirror requests and replies use private, transient native ChatMessages; no approval popup or manual GM response is involved. The active GM resolves its own attacks directly without depending on socket echo.

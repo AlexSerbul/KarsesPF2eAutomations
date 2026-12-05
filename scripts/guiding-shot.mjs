@@ -8,7 +8,7 @@ const guidingClones=new WeakSet();
 const tokenUUID=token=>token?.uuid??token;
 const currentTarget=context=>context.target?.token;
 export const guidingDamageOptions=options=>Array.from(options??[]).filter(o=>/^kpa:guiding-(source|use|precision|origin):/.test(o));
-export function matchingGuidingCheck(actor,item,target,messages){return Array.from(messages).slice(-30).reverse().find(m=>m.actor?.uuid===actor.uuid&&m.flags?.pf2e?.context?.type==='attack-roll'&&m.flags?.pf2e?.origin?.uuid===item.uuid&&m.flags.pf2e.context.target?.token===tokenUUID(target));}
+export function matchingGuidingCheck(actor,item,target,messages){return (Array.isArray(messages)?messages:Array.from(messages)).slice(-30).reverse().find(m=>m.actor?.uuid===actor.uuid&&m.flags?.pf2e?.context?.type==='attack-roll'&&m.flags?.pf2e?.origin?.uuid===item.uuid&&m.flags.pf2e.context.target?.token===tokenUUID(target));}
 export function wrapGuidingRoll(original,request){return async function(check,context={},event,callback){
  const options=new Set(context.options??[]);if(optionRef(options,'kpa:guiding-source:'))context={...context,skipDialog:false};
  if(context.type!=='attack-roll'||context.isReroll||context.createMessage===false)return original.call(this,check,context,event,callback);

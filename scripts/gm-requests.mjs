@@ -1,6 +1,6 @@
 import {MODULE_ID as ID} from './settings.mjs';
-/** Authenticated native requests; opt-in private document replies avoid custom socket dependencies. */
-export function installGMRequests({handle,requestFlag,replyType,label,replyViaDocument=false}) {
+/** Authenticated native requests and private replies share Foundry's document transport. */
+export function installGMRequests({handle,requestFlag,replyType,label,replyViaDocument=true}) {
   const pending = new Map(), processed = new Set(), channel = `module.${ID}`;
   const replyFlag=requestFlag+'Reply';
   const receive=packet=>{if(packet?.user!==game.user.id)return;const job=pending.get(packet.id);if(!job)return;clearTimeout(job.timer);pending.delete(packet.id);packet.error?job.reject(Error(packet.error)):job.resolve(packet.value);};
@@ -38,7 +38,7 @@ export function installGMRequests({handle,requestFlag,replyType,label,replyViaDo
       await message.delete();
     });
   });
-  Hooks.once('ready', () => game.socket.on(channel, packet => {
+  if(!replyViaDocument)Hooks.once('ready', () => game.socket.on(channel, packet => {
     if (packet?.type !== replyType || packet.user !== game.user.id) return;
     if(!replyViaDocument)receive(packet);
   }));
