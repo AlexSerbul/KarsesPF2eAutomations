@@ -1,3 +1,4 @@
+import {installGMRequests} from './gm-requests.mjs';
 import {MODULE_ID as ID} from "./settings.mjs";
 import {escapeHTML as escape,renderChatResult,attackOutcomeHTML} from "./ui.mjs";
 import {flatChecksEnabled, prepareTargetingFlat, postTargetingFlat} from "./bridge.mjs";
@@ -60,49 +61,14 @@ export async function resolveMirror(actor, outcome, rollDie = async formula => n
   return {...result, chanceRoll: dieRoll?.toJSON() ?? null};
 }
 
-/** Serialize counter reads/writes on the active GM, including simultaneous attacks. */
-export function mirrorCoordinator({resolve, user, users, fromUUID, emit, timeout = 10000}) {
-  let queue = Promise.resolve();
-  const requests = new Map(), completed = new Map();
-  const authoritative = () => user().id === users().activeGM?.id;
-  const handle = async packet => {
-    if (packet?.type === "mirror-result" && packet.recipient === user().id) {
-      const pending = requests.get(packet.requestId);
-      if (pending) {clearTimeout(pending.timer); requests.delete(packet.requestId); pending.resolve(packet.result);}
-      return;
-    }
-    if (packet?.type !== "mirror-request" || !authoritative()) return;
-    const task = async () => {
-      if (!enabled()) return null;
-      const requester = users().get(packet.requester), origin = await fromUUID(packet.origin), target = await fromUUID(packet.target);
-      if (!requester || !origin?.actor || !target?.actor || origin.parent?.id !== target.parent?.id
-        || !origin.actor.testUserPermission(requester, "OWNER") || !outcomes.includes(packet.outcome)) return null;
-      // Actor identity and outcome are checked here; no client-provided image count or item update is trusted.
-      return resolve(target.actor, packet.outcome);
-    };
-    let promise = completed.get(packet.requestId);
-    if (!promise) {
-      promise = queue.then(task).catch(error => {console.error(`${ID} | Mirror Image`, error); return {review: "Mirror Image could not resolve; GM review needed."};});
-      queue = promise; completed.set(packet.requestId, promise);
-      if (completed.size > 500) completed.delete(completed.keys().next().value);
-    }
-    emit({type: "mirror-result", requestId: packet.requestId, recipient: packet.requester, result: await promise});
-  };
-  const request = packet => {
-    if (requests.has(packet.requestId)) return requests.get(packet.requestId).promise;
-    if (!users().activeGM) return Promise.resolve({review: "No active GM; resolve Mirror Image manually."});
-    let resolve;
-    const promise = new Promise(done => {resolve = done;});
-    const timer = setTimeout(() => {requests.delete(packet.requestId); resolve({review: "No GM response; resolve Mirror Image manually."});}, timeout);
-    requests.set(packet.requestId, {resolve, timer, promise});
-    if (authoritative()) {
-      // Socket broadcasts exclude their sender on some Foundry transports.
-      const localEmit = async () => {await handle(packet);};
-      localEmit();
-    } else emit(packet);
-    return promise;
-  };
-  return {handle, request};
+/** One authenticated GM authority serializes image counters and caches attack retries. */
+export function mirrorResolver({resolve=resolveMirror,fromUUID=uuid=>fromUuid(uuid),authority=()=>true}={}){
+ let queue=Promise.resolve();const completed=new Map();
+ return (packet,user)=>{if(typeof packet?.requestId!=='string'||!packet.requestId||packet.requestId.length>100||!outcomes.includes(packet.outcome))return Promise.reject(Error('Invalid Mirror Image attack request'));
+  const key=user.id+':'+packet.requestId;if(completed.has(key))return completed.get(key);
+  const task=queue.catch(()=>{}).then(async()=>{if(!authority())throw Error('The active GM client changed; retry this attack');if(!enabled())return null;const origin=await fromUUID(packet.origin),target=await fromUUID(packet.target);if(!origin?.actor||!target?.actor||!origin.parent?.id||origin.parent.id!==target.parent?.id||!origin.actor.testUserPermission(user,'OWNER'))throw Error('Invalid Mirror Image attacker or target');return resolve(target.actor,packet.outcome);});
+  completed.set(key,task);queue=task;if(completed.size>500)completed.delete(completed.keys().next().value);return task;
+ };
 }
 
 export function wrapMirrorRoll(original) {
@@ -251,6 +217,8 @@ async function resolveAfterFlat(original, data, options, {live, context, packet,
 }
 
 export function installMirrorImage() {
+  const resolve=mirrorResolver({authority:()=>game.user.isGM&&game.users.activeGM?.id===game.user.id});
+  const request=installGMRequests({handle:resolve,requestFlag:'mirrorRequest',replyType:'mirror-result',label:'Mirror Image',replyViaDocument:true});
   Hooks.on("preCreateChatMessage", message => {
     if (!message.flags?.pf2e?.context?.isReroll || !message.getFlag(ID, "mirrorImage")) return;
     const fragment = document.createElement("div"); fragment.innerHTML = message.flavor ?? "";
@@ -259,18 +227,10 @@ export function installMirrorImage() {
     message.updateSource({flavor: `${fragment.innerHTML}${mirrorHTML(result)}`, [`flags.${ID}.mirrorImage`]: result});
   });
   Hooks.once("ready", () => {
-    const channel = `module.${ID}`;
-    let coordinator;
-    coordinator = mirrorCoordinator({resolve: resolveMirror, user: () => game.user, users: () => game.users,
-      fromUUID: uuid => fromUuid(uuid), emit: packet => {
-        if (packet.type === "mirror-result" && packet.recipient === game.user.id) coordinator.handle(packet);
-        else game.socket.emit(channel, packet);
-      }});
-    game.socket.on(channel, packet => coordinator.handle(packet));
     const RollClass = CONFIG.Dice.rolls.find(cls => cls.name === "CheckRoll");
     if (!RollClass) {ui.notifications.warn("Mirror Image attack integration unavailable; use native effect manually."); return;}
     RollClass.prototype.toMessage = wrapMirrorMessage(RollClass.prototype.toMessage, {
-      request: coordinator.request,
+      request: async packet=>{try{return await request(packet);}catch(error){console.error(ID+' | Mirror Image automatic resolution',error);return {review:'Automatic resolution unavailable: '+error.message+'. This is a client connection failure, not a GM decision.'};}},
       postChance: (rollData, message, speaker, result) => ChatMessage.create({speaker,
         content: mirrorChanceCardHTML(result), style: CONST.CHAT_MESSAGE_STYLES.OTHER,
         rolls: [Roll.fromData(rollData)], blind: !!message?.blind, whisper: message?.whisper ?? [],

@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {mirrorChance, mirrorResult, mirrorEffect, resolveMirror, mirrorCoordinator, wrapMirrorRoll, wrapMirrorMessage,
+import {mirrorChance, mirrorResult, mirrorEffect, resolveMirror, mirrorResolver, wrapMirrorRoll, wrapMirrorMessage,
   mirrorTransitionHTML, mirrorChanceCardHTML, automationsFlatChecks} from "../scripts/mirror-image.mjs";
 const ID = "karses-pf2e-automations";
 function fixture(images = 3) {
@@ -43,40 +43,8 @@ test("invalid Mirror Image die results cannot consume an image or silently count
   await assert.rejects(resolveMirror(actor, "success", async () => ({total: 0})), /Invalid/);
   assert.equal(effect.system.badge.value, 3); assert.equal(effect.deleted, undefined);
 });
-test("missing GM returns immediately and duplicate in-flight requests share one resolution", async () => {
-  fixture(); const gm = {id: "gm"}, users = new Map([[gm.id, gm]]); let coordinator, calls = 0, emitted = 0;
-  const origin = {actor: {testUserPermission: () => true}, parent: {id: "scene"}}, target = {actor: {}, parent: {id: "scene"}};
-  coordinator = mirrorCoordinator({resolve: async () => {calls++; return {outcome: "success"};}, user: () => gm, users: () => users,
-    fromUUID: async id => id === "origin" ? origin : target, emit: packet => {emitted++; coordinator.handle(packet);}});
-  const packet = {type: "mirror-request", requestId: "same", requester: "gm", origin: "origin", target: "target", outcome: "success"};
-  assert.match((await coordinator.request(packet)).review, /No active GM/); assert.equal(emitted, 0);
-  users.activeGM = gm;
-  const first = coordinator.request(packet), second = coordinator.request(packet);
-  assert.equal(first, second); assert.deepEqual(await first, {outcome: "success"}); assert.equal(calls, 1);
-});
-test("GM coordinator serializes competing attacks and de-duplicates requests", async () => {
-  const {actor, effect} = fixture(3), gm = {id: "gm"}, users = new Map([["gm", gm]]); users.activeGM = gm;
-  const origin = {uuid: "origin", parent: {id: "scene"}, actor: {testUserPermission: () => true}};
-  const target = {uuid: "target", parent: {id: "scene"}, actor}; let coordinator;
-  coordinator = mirrorCoordinator({resolve: (actor, outcome) => resolveMirror(actor, outcome, async formula => ({total: formula === "1d4" ? 4 : 6, toJSON: () => ({formula})})),
-    user: () => gm, users: () => users, fromUUID: async id => id === "origin" ? origin : target,
-    emit: packet => coordinator.handle(packet)});
-  const packet = {type: "mirror-request", requestId: "one", requester: "gm", origin: "origin", target: "target", outcome: "success"};
-  const results = await Promise.all([coordinator.request(packet), coordinator.request({...packet, requestId: "two"})]);
-  assert.deepEqual(results.map(result => result.imagesBefore), [3, 2]); assert.equal(effect.system.badge.value, 1);
-  await coordinator.handle(packet); assert.equal(effect.system.badge.value, 1, "retry must not consume twice");
-});
-test("unowned targets resolve through GM reply and a missing GM response does not stall indefinitely", async () => {
-  fixture(); const player = {id: "player"}, users = new Map(); users.activeGM = {id: "gm"};
-  let sent;
-  const coordinator = mirrorCoordinator({resolve() {throw Error("player must not resolve");}, user: () => player, users: () => users,
-    fromUUID: () => null, emit: packet => {sent = packet;}, timeout: 5});
-  const pending = coordinator.request({type: "mirror-request", requestId: "p", requester: "player"});
-  assert.equal(sent.requestId, "p");
-  await coordinator.handle({type: "mirror-result", requestId: "p", recipient: "player", result: {imagesBefore: 3}});
-  assert.deepEqual(await pending, {imagesBefore: 3});
-  assert.match((await coordinator.request({requestId: "timeout"})).review, /No GM response/);
-});
+test('GM resolver serializes simultaneous attacks, deduplicates retries and authenticates the actual author',async()=>{const {actor,effect}=fixture(3),user={id:'player'},origin={parent:{id:'scene'},actor:{testUserPermission:u=>u.id==='player'}},target={parent:{id:'scene'},actor};let calls=0;const resolve=mirrorResolver({fromUUID:async id=>id==='origin'?origin:target,resolve:(actor,outcome)=>resolveMirror(actor,outcome,async formula=>{calls++;return {total:formula==='1d4'?4:6,toJSON:()=>({formula})};})});const packet={requestId:'first',origin:'origin',target:'target',outcome:'success'};const results=await Promise.all([resolve(packet,user),resolve(packet,user),resolve({...packet,requestId:'second'},user)]);assert.deepEqual(results.map(r=>r.imagesBefore),[3,3,2]);assert.equal(effect.system.badge.value,1);assert.equal(calls,2);await assert.rejects(resolve({...packet,requestId:'forged'},{id:'stranger'}),/Invalid Mirror Image attacker/);assert.equal(effect.system.badge.value,1);});
+
 test("attack degree resolves before native publish and callback, preserving roll and privacy", async () => {
   const {actor} = fixture(); let published, chance, contextAtCallback;
   const instance = {options: {degreeOfSuccess: 3, damaging: true}};

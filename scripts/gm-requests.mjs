@@ -1,7 +1,9 @@
 import {MODULE_ID as ID} from './settings.mjs';
-/** Socket notifications carry only sanitized replies; requests use server-authored ChatMessage hooks. */
-export function installGMRequests({handle,requestFlag,replyType,label}) {
+/** Authenticated native requests; opt-in private document replies avoid custom socket dependencies. */
+export function installGMRequests({handle,requestFlag,replyType,label,replyViaDocument=false}) {
   const pending = new Map(), processed = new Set(), channel = `module.${ID}`;
+  const replyFlag=requestFlag+'Reply';
+  const receive=packet=>{if(packet?.user!==game.user.id)return;const job=pending.get(packet.id);if(!job)return;clearTimeout(job.timer);pending.delete(packet.id);packet.error?job.reject(Error(packet.error)):job.resolve(packet.value);};
   let queue = Promise.resolve();
   const activeGM = () => game.user.isGM && game.users.activeGM?.id === game.user.id;
   const request = async payload => {
@@ -18,6 +20,8 @@ export function installGMRequests({handle,requestFlag,replyType,label}) {
     return promise;
   };
   Hooks.on('createChatMessage', (message, _options, creatorId) => {
+    const response=message.getFlag(ID,replyFlag);
+    if(replyViaDocument&&response){if(message.author?.id===creatorId&&game.users.get(creatorId)?.isGM&&message.whisper?.includes(game.user.id))receive(response);return;}
     const packet = message.getFlag(ID, requestFlag);
     if (!activeGM() || typeof packet?.id !== 'string' || packet.id.length > 100 || processed.has(message.id)) return;
     processed.add(message.id); if (processed.size > 1000) processed.delete(processed.values().next().value);
@@ -29,15 +33,15 @@ export function installGMRequests({handle,requestFlag,replyType,label}) {
         if (!user?.active || message.author?.id !== creatorId || !message.blind || !message.whisper?.length || !message.whisper.every(id => game.users.get(id)?.isGM)) throw Error('Invalid action request author or recipients');
         reply = {value: await handle(packet.payload, user)};
       } catch (error) {reply = {error: error.message};}
-      game.socket.emit(channel, {type: replyType, id: packet.id, user: creatorId, ...reply});
+      if(replyViaDocument){const response=await ChatMessage.create({content:label+' result',whisper:[creatorId],flags:{[ID]:{[replyFlag]:{id:packet.id,user:creatorId,...reply}}}});await response.delete();}
+      else game.socket.emit(channel, {type: replyType, id: packet.id, user: creatorId, ...reply});
       await message.delete();
     });
   });
   Hooks.once('ready', () => game.socket.on(channel, packet => {
     if (packet?.type !== replyType || packet.user !== game.user.id) return;
-    const job = pending.get(packet.id); if (!job) return;
-    clearTimeout(job.timer); pending.delete(packet.id); packet.error ? job.reject(Error(packet.error)) : job.resolve(packet.value);
+    if(!replyViaDocument)receive(packet);
   }));
-  Hooks.on('renderChatMessageHTML', (message, html) => {if (message.getFlag(ID, requestFlag)) (html?.[0] ?? html).hidden = true;});
+  Hooks.on('renderChatMessageHTML', (message, html) => {if (message.getFlag(ID, requestFlag)||message.getFlag(ID,replyFlag)) (html?.[0] ?? html).hidden = true;});
   return request;
 }

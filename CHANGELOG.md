@@ -1,3 +1,10 @@
+# 1.1.1 — 2026-12-05
+
+- Replace Mirror Image’s separate custom-socket coordinator with the shared authenticated GM request service. Mirror requests and replies use private, transient native ChatMessages; no approval popup or manual GM response is involved. The active GM resolves its own attacks directly without depending on socket echo.
+- Serialize image-counter updates on the GM client and cache each attacking user’s logical attempt, so concurrent attacks and duplicate deliveries cannot consume the same image twice. Authenticate the request author and ownership rather than trusting a socket requester field.
+- Hide and remove the internal request/reply documents. Preserve automatic chance rolls, attack outcome/damage adjustments, flat-check ordering and chance-card privacy. Distinguish connection errors from GM decisions in error text.
+- Validation: 87 automated checks pass. Cross-client transport tests deliberately disable custom module socket delivery, exercise local GM attacks and player attacks, simultaneous requests, duplicates, missing GM and forged replies. Live multiplayer acceptance remains pending.
+
 # 1.1.0 — 2026-12-05
 
 - Add Guiding Shot with a ranged-weapon/MAP picker followed by the native Strike dialog. On a hit, mark the target with the native Guiding Shot effect. Grant the next other creature +1 circumstance (+2 on critical hit), consuming the opening on an attack attempt. Serialize concurrent claims and release canceled rolls.

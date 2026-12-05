@@ -2,10 +2,10 @@
   "id": "karses-pf2e-automations",
   "title": "KarsesPF2eAutomations",
   "description": "PF2e spell and feat automation with player check prompts and GM effect resolution.",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "url": "https://github.com/AlexSerbul/KarsesPF2eAutomations",
   "manifest": "https://raw.githubusercontent.com/AlexSerbul/KarsesPF2eAutomations/main/module.json",
-  "download": "https://github.com/AlexSerbul/KarsesPF2eAutomations/releases/download/v1.1.0/karses-pf2e-automations-1.1.0.zip",
+  "download": "https://github.com/AlexSerbul/KarsesPF2eAutomations/releases/download/v1.1.1/karses-pf2e-automations-1.1.1.zip",
   "compatibility": {
     "minimum": "13",
     "verified": "14.371"
