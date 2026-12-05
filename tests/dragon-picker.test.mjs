@@ -1,0 +1,11 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {dragonDamageGroups,dragonPickerHTML,chooseDragonForm} from '../scripts/dragon-picker.mjs';
+const bundle=JSON.parse(await readFile(new URL('../content/dragon-patron-form.json',import.meta.url),'utf8')),choices=bundle.items.find(i=>i.key==='dragon-patron-form-effect').data.system.rules.find(r=>r.key==='ChoiceSet').choices;
+test('collapsible dragon groups use damage types and preserve all nine native choice values',()=>{
+ const groups=dragonDamageGroups(choices);assert.deepEqual(groups.map(([type])=>type),['bludgeoning','fire','mental','poison','sonic','void']);assert.equal(groups.flatMap(([,group])=>group).length,9);assert.equal(groups.find(([type])=>type==='mental')[1].length,4);const html=dragonPickerHTML(choices);assert.equal((html.match(/<details open>/g)??[]).length,6);assert.match(html,/<summary>Fire/);assert.equal((html.match(/name="dragon"/g)??[]).length,9);
+});
+test('the damage-group picker returns the original native choice object and cancellation has no selection',async()=>{
+ globalThis.foundry={applications:{api:{DialogV2:{wait:async()=>choices.findIndex(c=>c.value.dragonType==='vizier')}}}};assert.deepEqual(await chooseDragonForm(choices),choices.find(c=>c.value.dragonType==='vizier').value);foundry.applications.api.DialogV2.wait=async()=>null;assert.equal(await chooseDragonForm(choices),null);
+});
+test('rank 10 description follows the short original-style format without changing statistics',()=>{
+ const text=bundle.items.find(i=>i.key==='dragon-patron-form').data.system.description.value.match(/<p><strong>Heightened \(10th\)<\/strong>[\s\S]*?<\/p>/)[0];assert.ok(text.split(/\s+/).length<90);assert.match(text,/\+40-foot status bonus/);assert.match(text,/18d6/);assert.doesNotMatch(text,/all other statistics|instead of the 8th/);
+});

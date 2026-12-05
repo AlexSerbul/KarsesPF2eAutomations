@@ -2,10 +2,10 @@
   "id": "karses-pf2e-automations",
   "title": "KarsesPF2eAutomations",
   "description": "PF2e spell and feat automation with player check prompts and GM effect resolution.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "url": "https://github.com/AlexSerbul/KarsesPF2eAutomations",
   "manifest": "https://raw.githubusercontent.com/AlexSerbul/KarsesPF2eAutomations/main/module.json",
-  "download": "https://github.com/AlexSerbul/KarsesPF2eAutomations/releases/download/v1.0.0/karses-pf2e-automations-1.0.0.zip",
+  "download": "https://github.com/AlexSerbul/KarsesPF2eAutomations/releases/download/v1.0.1/karses-pf2e-automations-1.0.1.zip",
   "compatibility": {
     "minimum": "13",
     "verified": "14.371"
@@ -32,6 +32,16 @@
       "path": "packs/homebrew",
       "type": "Item",
       "system": "pf2e",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "TRUSTED": "OBSERVER"
+      }
+    },
+    {
+      "name": "action-macros",
+      "label": "Karses PF2e Automations — Action Shortcuts",
+      "path": "packs/action-macros",
+      "type": "Macro",
       "ownership": {
         "PLAYER": "OBSERVER",
         "TRUSTED": "OBSERVER"

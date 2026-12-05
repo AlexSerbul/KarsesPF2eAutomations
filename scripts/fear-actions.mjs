@@ -1,5 +1,5 @@
 import {MODULE_ID as ID,LEGACY_ID} from './settings.mjs';
-import {FEAR_ACTIONS,actionFeat,fearOutcome,sharedDegree} from './fear-policy.mjs';
+import {FEAR_ACTIONS,actionFeat,fearOutcome,sharedDegree,sharesLanguage} from './fear-policy.mjs';
 import {senseDistance,mutualPerception,hearing} from './bridge.mjs';
 import {escapeHTML as escape} from './ui.mjs';
 const outcomes=['criticalFailure','failure','success','criticalSuccess'];
@@ -25,8 +25,7 @@ export async function validateAction(request,user){
   if(request.action==='scare-to-death'&&(target.actor.modeOfBeing!=='living'||!await mutualPerception(source,target)))throw Error('Scare to Death requires a living creature and mutual perception');
  }
  let penalty=0;if(request.action==='scare-to-death'){
-  if(request.language!==''&&!Array.from(source.actor.languages??source.actor.system?.details?.languages?.value??[]).includes(request.language))throw Error('Choose a spoken language');
-  const understood=Array.from(targets[0].actor.languages??targets[0].actor.system?.details?.languages?.value??[]).includes(request.language);
+  const understood=sharesLanguage(source.actor,targets[0].actor);
   if(!understood||!(await hearing(targets[0],source))?.reachable)penalty=-4;
  }
  return {source,targets,feat,statistic,config,penalty};

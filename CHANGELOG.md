@@ -1,3 +1,12 @@
+# 1.0.1 — 2026-12-05
+
+- Fix init-time settings registration before game.user exists. Native check wrappers and spell casts can now read their registered settings; add an init-to-cast regression covering automatic Dragon Patron Form.
+- Make both fear action rows draggable as persistent native HUD macro shortcuts. Bundle their script macros in an Action Shortcuts compendium, with distinct local eye/book and skull SVG icons. Preserve feat and actor ownership validation on use.
+- Remove Scare to Death's language dialog. Automatically compare prepared languages, including universal language entries, and combine missing understanding/hearing into one –4 circumstance penalty.
+- Apply Dragon Patron Form on the casting owner's client with a preselected native ChoiceSet value from a collapsible damage-grouped picker. Preserve cast-rank snapshots, cancel without creating/removing effects, and retain the existing native transformation rules.
+- Shorten the 10th-rank heightened paragraph to the original spell's format. Repair known verbose paragraphs on existing managed spell copies while preserving unrelated text.
+- Validation: 58 Node tests pass, including both native compendium builds, HUD macro execution payloads, initialization without a user, automatic selected rank-10 form application, language intersection and damage groups. Live Foundry multiplayer/HUD acceptance remains pending.
+
 # 1.0.0 — 2026-12-05
 
 - Extract spell and general feat automations from Karses Wonderful Module, now KarsesPF2eStealth&Cover. Preserve original detection and settings through a versioned optional API.

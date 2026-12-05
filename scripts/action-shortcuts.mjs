@@ -1,0 +1,7 @@
+import {MODULE_ID as ID} from './settings.mjs';
+import {FEAR_ACTIONS,actionFeat} from './fear-policy.mjs';
+export const ACTION_MACRO_IDS={'disturbing-knowledge':'DisturbKnowMacro','scare-to-death':'ScareDeathMacro1'};
+export const actionMacroUUID=action=>'Compendium.'+ID+'.action-macros.Macro.'+ACTION_MACRO_IDS[action];
+export function actionMacroDocuments(){return Object.entries(FEAR_ACTIONS).map(([action,config])=>({_id:ACTION_MACRO_IDS[action],_key:'!macros!'+ACTION_MACRO_IDS[action],name:config.name,type:'script',scope:'global',img:config.img,command:`const api = game.modules.get('${ID}')?.api?.fearActions;\nif (!api) ui.notifications.warn('Enable KarsesPF2eAutomations first.');\nelse await api.useForActor('${action}', typeof actor === 'undefined' ? null : actor);`,ownership:{default:2}}));}
+export function actionDragData(action,actor){const config=FEAR_ACTIONS[action],feat=actionFeat(actor,action);if(!config||!feat)throw Error('The character must own this feat');return {type:'Item',uuid:feat.uuid,actorUUID:actor.uuid,fromSidebar:{type:'macro',macroUUID:actionMacroUUID(action),img:config.img,name:config.name}};}
+export function sourceForActor(actor){const matches=Array.from(canvas.scene?.tokens??[]).filter(token=>!actor||token.actor?.uuid===actor.uuid),controlled=(canvas.tokens?.controlled??[]).map(token=>token.document).filter(token=>matches.includes(token));return controlled.length===1?controlled[0]:actor&&matches.length===1?matches[0]:null;}

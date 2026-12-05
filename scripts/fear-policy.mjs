@@ -1,7 +1,7 @@
 import {degreeOfSuccess} from './rules.mjs';
 export const FEAR_ACTIONS={
-  'disturbing-knowledge':{name:'Disturbing Knowledge',skill:'occultism',rank:3,cost:2,immunity:86400,feat:'hkSuxXOc9qBleJbd',traits:['emotion','fear','mental']},
-  'scare-to-death':{name:'Scare to Death',skill:'intimidation',rank:4,cost:1,immunity:60,feat:'mZttsiWl1ql5NvrH',traits:['emotion','fear','incapacitation']}
+  'disturbing-knowledge':{name:'Disturbing Knowledge',img:'modules/karses-pf2e-automations/icons/disturbing-knowledge.svg',skill:'occultism',rank:3,cost:2,immunity:86400,feat:'hkSuxXOc9qBleJbd',traits:['emotion','fear','mental']},
+  'scare-to-death':{name:'Scare to Death',img:'modules/karses-pf2e-automations/icons/scare-to-death.svg',skill:'intimidation',rank:4,cost:1,immunity:60,feat:'mZttsiWl1ql5NvrH',traits:['emotion','fear','incapacitation']}
 };
 const outcomes=['criticalFailure','failure','success','criticalSuccess'];
 export function actionFeat(actor,action){
@@ -22,3 +22,5 @@ export function sharedDegree(roll,dc,adjustments={}){
     return typeof change.amount==='number'?Math.max(0,Math.min(3,degree+change.amount)):outcomes.indexOf(change.amount);
   }return degree;
 }
+
+export function sharesLanguage(source,target){const list=actor=>Array.from(actor.languages??actor.system?.details?.languages?.value??[]).filter(value=>typeof value==='string'&&value);const a=list(source),b=list(target);return !!a.length&&!!b.length&&(a.includes('all')||b.includes('all')||a.some(value=>b.includes(value)));}

@@ -1,3 +1,4 @@
+import {actionDragData,sourceForActor} from './action-shortcuts.mjs';
 import {MODULE_ID as ID} from './settings.mjs';
 import {installGMRequests} from './gm-requests.mjs';
 import {FearService,actionOption,saveOption,correlation} from './fear-actions.mjs';
@@ -23,6 +24,7 @@ export function installFearActions(){
   throw Error('Invalid feat request');
  })});
  const useAction=async payload=>rollPlayerAction(payload,await request({...payload,op:'prepare'}));
+ const useForActor=async(action,actor)=>{try{const source=sourceForActor(actor);if(!source)throw Error('Control this actor’s scene token');return await useAction({action,source:source.uuid,targets:[...game.user.targets].map(token=>token.document.uuid)});}catch(error){ui.notifications.warn(error.message);}};
  Hooks.on('createChatMessage',message=>{if(activeGM()&&correlation(message))return enqueue(()=>service.resolve(message));});
  Hooks.on('updateChatMessage',message=>{if(activeGM()&&correlation(message))return enqueue(()=>service.resolve(message));});
  Hooks.on('renderChatMessageHTML',(message,html)=>{
@@ -37,24 +39,16 @@ export function installFearActions(){
       const feat=actionFeat(app.actor,action);if(!feat||root.querySelector(`[data-kwm-fear-action="${action}"]`))continue;
       if([...root.querySelectorAll('[data-item-uuid], [data-uuid], [data-slug]')].some(node=>node.dataset.slug===action||String(node.dataset.itemUuid??node.dataset.uuid??'').endsWith('.'+config.feat)))continue;
       const header=root.querySelector(`header [data-slug="${config.skill}"]`)?.closest('header');if(!header)continue;
-      const row=document.createElement('div');row.className='item action';row.dataset.kwmFearAction=action;row.dataset.filterValue=config.skill+' '+config.name.toLowerCase();
-      row.innerHTML=`<div class="image"><img src="${escape(feat.img??'icons/sundries/books/book-red-exclamation.webp')}" alt=""></div><div class="name"><a role="button" tabindex="0">${config.name} <span class="action-glyph">${config.cost===2?'2':'1'}</span></a></div>`;
+      const row=document.createElement('div');row.className='item action';row.dataset.kwmFearAction=action;row.dataset.filterValue=config.skill+' '+config.name.toLowerCase();row.draggable=true;row.addEventListener('dragstart',event=>{event.stopPropagation();event.dataTransfer.setData('text/plain',JSON.stringify(actionDragData(action,app.actor)));event.dataTransfer.effectAllowed='copy';});
+      row.innerHTML=`<div class="image"><img src="${escape(config.img)}" alt=""></div><div class="name"><a role="button" tabindex="0">${config.name} <span class="action-glyph">${config.cost===2?'2':'1'}</span></a></div>`;
       row.querySelector('img').addEventListener('click',event=>{event.stopPropagation();feat.sheet.render(true);});let busy=false;
       const use=async event=>{
         event.preventDefault();event.stopPropagation();if(busy)return;
-        const matches=Array.from(canvas.scene?.tokens??[]).filter(token=>token.actor?.uuid===app.actor.uuid),controlled=(canvas.tokens?.controlled??[]).map(token=>token.document).filter(token=>matches.includes(token)),source=controlled.length===1?controlled[0]:matches.length===1?matches[0]:null;
-        if(!source)return ui.notifications.warn('Control this actor’s scene token');
-        busy=true;try{let language;
-        if(action==='scare-to-death'){
-          const languages=Array.from(app.actor.languages??app.actor.system?.details?.languages?.value??[]);
-          language=await foundry.applications.api.DialogV2.wait({window:{title:'Scare to Death — language'},content:'<select name="language">'+languages.map(value=>`<option value="${escape(value)}">${escape(value)}</option>`).join('')+'<option value="">No spoken language (–4)</option></select>',buttons:[{action:'use',label:'Continue',callback:(_e,_b,dialog)=>dialog.element.querySelector('[name="language"]').value},{action:'cancel',label:'Cancel'}]});
-          if(language!==''&&!languages.includes(language))return;
-        }
-        await useAction({action,source:source.uuid,targets:[...game.user.targets].map(token=>token.document.uuid),language});}catch(error){ui.notifications.warn(error.message);}finally{busy=false;}
+        busy=true;try{await useForActor(action,app.actor);}finally{busy=false;}
       };
       row.querySelector('a').addEventListener('click',use);row.querySelector('a').addEventListener('keydown',event=>{if(['Enter',' '].includes(event.key))use(event);});
       let last=header;while(last.nextElementSibling&&last.nextElementSibling.tagName!=='HEADER')last=last.nextElementSibling;last.after(row);
     }
   });
-  const module=game.modules.get(ID);module.api={...module.api,fearActions:{use:useAction}};
+  const module=game.modules.get(ID);module.api={...module.api,fearActions:{use:useAction,useForActor}};
 }

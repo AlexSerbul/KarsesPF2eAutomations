@@ -2,7 +2,7 @@
 
 Homebrew adaptation of Dragon Form, using Nature Incarnate as the 10th-rank benchmark. The original PF2e spell is unchanged.
 
-Find it in **Compendium Packs → Karses PF2e Automations — Homebrew**, alongside its one scaling effect and linked breath action. Drag the spell into the PC's spellcasting entry, then Cast it normally. The casting owner gets the native dragon selector; one effect handles the actual cast rank from 6 through 10. Sending the description to chat alone does not transform the caster. No settings import button or generated world folder is needed. Existing token-changing feats using the Dragon Form roll option remain compatible.
+Find it in **Compendium Packs → Karses PF2e Automations — Homebrew**, alongside its one scaling effect and linked breath action. Drag the spell into the PC's spellcasting entry, then Cast it normally. The casting owner gets a collapsible selector grouped by damage type, using the native dragon choice values; one effect handles the actual cast rank from 6 through 10. Sending the description to chat alone does not transform the caster. No settings import button or generated world folder is needed. Existing token-changing feats using the Dragon Form roll option remain compatible.
 
 ## Scaling
 

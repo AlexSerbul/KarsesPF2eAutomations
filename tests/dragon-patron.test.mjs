@@ -15,10 +15,19 @@ for(const rank of [6,7,8,9,10])test('cast rank '+rank+' uses same effect with na
 });
 test('casting applies effect on owning player only, ordinary send-to-chat and duplicate cast events do nothing',async()=>{
  const hooks=new Map(),created=[];globalThis.Hooks={on:(name,fn)=>hooks.set(name,fn)};const template={...structuredClone(bundle.items.find(i=>i.data.type==='effect').data),getFlag:()=> 'dragon-patron-form-effect',toObject:()=>structuredClone(bundle.items.find(i=>i.data.type==='effect').data)};
- globalThis.fromUuid=async()=>template;
+ globalThis.fromUuid=async()=>template;globalThis.foundry={applications:{api:{DialogV2:{wait:async()=>0}}}};
  const actor={uuid:'Actor.pc',isOwner:true,itemTypes:{effect:[]},async createEmbeddedDocuments(_t,items){created.push(...items);const e={id:'effect',...items[0],flags:{...items[0].flags,pf2e:{rulesSelections:{dragonForm:'sage'}}},getFlag(ns,key){return this.flags[ns]?.[key];}};this.itemTypes.effect.push(e);return[e];},async deleteEmbeddedDocuments(){assert.fail('No previous effect');}};
  globalThis.game={user:{id:'player'},settings:{get:()=>true},items:{find:()=>template},time:{worldTime:100}};globalThis.ui={notifications:{error:assert.fail}};installDragonPatron();
  const message={id:'cast',actor,item:{type:'spell',slug:'dragon-patron-form',rank:10,uuid:'spell'},flags:{pf2e:{origin:{castRank:10,rollOptions:[]}}}};
  await hooks.get('createChatMessage')(message,{},'player');assert.equal(created.length,0);message.flags.pf2e.origin.rollOptions=['origin:action:slug:cast-a-spell'];await hooks.get('createChatMessage')(message,{},'other');assert.equal(created.length,0);
  await hooks.get('createChatMessage')(message,{},'player');await hooks.get('createChatMessage')(message,{},'player');assert.equal(created.length,1);
+});
+test('known verbose rank-10 text on existing actor spell copies is shortened while unrelated custom text remains',()=>{
+ const canonical=bundle.items.find(i=>i.key==='dragon-patron-form').data.system.description.value.match(/<p><strong>Heightened \(10th\)<\/strong>[\s\S]*?<\/p>/)[0];const old={id:'owned',system:{description:{value:'<p>My custom flavor.</p><p><strong>Heightened (10th)</strong> Your battle form is Gargantuan (20-foot-by-20-foot space). Long old text.</p>'}}};const update=repairLegacyItem(old,{},canonical);assert.ok(update);assert.match(update.system.description.value,/My custom flavor/);assert.ok(update.system.description.value.includes(canonical));assert.equal(update._id,'owned');
+});
+test('cast snapshot survives delayed native chat item resolution and retains rank 10 from the cast variant',async()=>{
+ const hooks=new Map(),created=[],template=structuredClone(bundle.items.find(i=>i.key==='dragon-patron-form-effect').data),actor={uuid:'Actor.pc',isOwner:true,itemTypes:{effect:[]},async createEmbeddedDocuments(_type,docs){created.push(...docs);return docs.map(i=>({...i,id:'effect'}));}};
+ globalThis.Hooks={on:(name,fn)=>hooks.set(name,fn)};globalThis.game={user:{id:'player'},settings:{get:()=>true},time:{worldTime:10}};globalThis.ui={notifications:{error:assert.fail}};globalThis.foundry={applications:{api:{DialogV2:{wait:async()=>0}}}};globalThis.fromUuid=async uuid=>uuid==='Actor.pc'?actor:uuid==='Actor.pc.Item.spell'?{type:'spell',slug:'dragon-patron-form',uuid,rank:6}:{...template,toObject:()=>structuredClone(template)};installDragonPatron();
+ const message={id:'snapshot',uuid:'ChatMessage.snapshot',actor,item:{type:'spell',slug:'dragon-patron-form',uuid:'Actor.pc.Item.spell',rank:10},flags:{pf2e:{origin:{rollOptions:['origin:action:slug:cast-a-spell']}}},getFlag(ns,key){return this.flags[ns]?.[key];},updateSource(change){this.flags[ID]??={};for(const [key,value] of Object.entries(change))this.flags[ID][key.split('.').at(-1)]=value;}};
+ hooks.get('preCreateChatMessage')(message);message.actor=null;message.item=null;await hooks.get('createChatMessage')(message,{},'player');assert.equal(created.length,1);assert.equal(created[0].system.level.value,10);assert.equal(created[0].system.context.origin.actor,'Actor.pc');
 });

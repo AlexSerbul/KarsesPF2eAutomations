@@ -1,4 +1,4 @@
-# KarsesPF2eAutomations 1.0.0
+# KarsesPF2eAutomations 1.0.1
 
 Spell and feat automation for Pathfinder Second Edition in Foundry VTT 13 and newer. No artificial Foundry or PF2e upper-version cap. Current native API target: Foundry 14.371 / PF2e 8.7.x; future native API compatibility is not guaranteed.
 
@@ -10,9 +10,9 @@ Activate **KarsesPF2eAutomations** in the world. Update the original module to *
 
 ## Fear feats
 
-PCs must own the feat and required proficiency. **Disturbing Knowledge** appears under **Occultism**, **Scare to Death** under **Intimidation**, in PF2e HUD's Skills sidebar. Control the acting token, target enemies and click the action. A player receives their own native roll dialog. The active GM validates the action and applies its result automatically; the player does not need ownership of the target. Public summaries omit target DCs and margins.
+PCs must own the feat and required proficiency. **Disturbing Knowledge** appears under **Occultism**, **Scare to Death** under **Intimidation**, in PF2e HUD's Skills sidebar. Control the acting token, target enemies and click the action. A player receives their own native roll dialog. Both action rows can be dragged into HUD quick access as native macro shortcuts, retaining the current HUD actor and the same feat/ownership checks. The macros are also available in **Compendium Packs → Karses PF2e Automations — Action Shortcuts**. Disturbing Knowledge uses a purple eye/book icon; Scare to Death uses a red skull icon. The active GM validates the action and applies its result automatically; the player does not need ownership of the target. Public summaries omit target DCs and margins.
 
-Disturbing Knowledge uses one check against one enemy, or any selected enemies within 30 feet at legendary proficiency. Scare to Death requires a living target within 30 feet and mutual perception. Choose the spoken language; inability to hear or understand applies the native –4 circumstance penalty. Native action options, degree adjustments and incapacitation context are included. Frightened uses minimum values, not additive stacking. Confused and Fleeing use one-round native effects; native duration/expiry settings control removal.
+Disturbing Knowledge uses one check against one enemy, or any selected enemies within 30 feet at legendary proficiency. Scare to Death requires a living target within 30 feet and mutual perception. Shared prepared languages are checked automatically, with no language prompt; inability to hear or understand applies the native –4 circumstance penalty. Native action options, degree adjustments and incapacitation context are included. Frightened uses minimum values, not additive stacking. Confused and Fleeing use one-round native effects; native duration/expiry settings control removal.
 
 A Scare to Death critical success opens the target's **Fortitude dialog on the active GM client**. Its DC is the original Intimidation DC. Only critical failure kills, respecting death immunity; every other save result gives frightened 2 and fleeing for one round. Cancelling the initial dialog applies nothing. Cancelling the save leaves a GM-only resume button in the original result card.
 
@@ -24,7 +24,7 @@ Native Hero Point and keep-best/keep-worst rerolls retain an action identifier i
 
 Open **Compendium Packs → Karses PF2e Automations — Homebrew**. The spell, its single scaling effect, linked breath action and reusable Invisibility/Disappearance helper effects are bundled in this native compendium. There is no settings import button. Drag **Dragon Patron Form** from the pack into the PC's spellcasting entry. **Cast** it normally; sending its description to chat alone does not transform the caster.
 
-The casting owner receives the native dragon ChoiceSet prompt. The effect is loaded directly from the compendium and uses the actual cast rank, with 100/120/140-foot flight at ranks 6/8/10 and only nine occult dragon choices. Its native Dragon Form roll option preserves existing token-image feats. [Statistics and homebrew balance notes](content/DRAGON-PATRON-FORM.md).
+The casting owner receives a damage-grouped picker with collapsible sections; the chosen value is passed into native PF2e ChoiceSet/BattleForm rules. The effect is loaded directly from the compendium and uses the actual cast rank, with 100/120/140-foot flight at ranks 6/8/10 and only nine occult dragon choices. Its native Dragon Form roll option preserves existing token-image feats. [Statistics and homebrew balance notes](content/DRAGON-PATRON-FORM.md).
 
 Existing world and actor spell copies continue working: the GM's migration redirects known old helper links and grants to the stable compendium UUIDs, preserving item IDs, names, unrelated edits and existing actor effects. Existing world copies remain your copies; the module creates no new world library items or folders. New homebrew content belongs in the compendium.
 
@@ -32,4 +32,4 @@ Existing world and actor spell copies continue working: the GM's migration redir
 
 This module can run independently. With Stealth & Cover active, a small versioned API reuses its exact sensory and flat-check calculations; those systems are not copied here. Mirror Image and flat checks retain their ordering when both modules are active, while Stealth & Cover retains standalone flat checks.
 
-47 automated Node tests pass, including a real official-CLI compile/extract round trip of all five compendium documents. Fixtures cover migration, rank scaling, native prompt arguments, authority, feat/range validation, result replacement, Hero Point references, obsolete saves, native condition ownership, spell cast filtering, Terrified Retreat and existing Mirror Image transitions. These do not certify live Foundry multiplayer, HUD or GPU rendering. Test live before a session. Content licensing notices are included under content/.
+58 automated Node tests pass, including a real official-CLI compile/extract round trip of all five compendium documents. Fixtures cover migration, rank scaling, native prompt arguments, authority, feat/range validation, result replacement, Hero Point references, obsolete saves, native condition ownership, spell cast filtering, Terrified Retreat and existing Mirror Image transitions. These do not certify live Foundry multiplayer, HUD or GPU rendering. Test live before a session. Content licensing notices are included under content/.

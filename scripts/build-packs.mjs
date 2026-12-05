@@ -1,3 +1,4 @@
+import {actionMacroDocuments} from './action-shortcuts.mjs';
 import {readFile,mkdir,writeFile,readdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {compilePack} from '@foundryvtt/foundryvtt-cli';
@@ -7,3 +8,5 @@ const source=new URL('dist/pack-source/homebrew/',root),destination=new URL('pac
 for(const item of compendiumDocuments(bundle))await writeFile(new URL(item._id+'.json',source),JSON.stringify(item,null,2)+'\n');
 await compilePack(fileURLToPath(source),fileURLToPath(destination));
 console.log('Compiled native homebrew compendium: '+(await readdir(destination)).length+' files');
+
+const macroSource=new URL('dist/pack-source/action-macros/',root),macroDestination=new URL('packs/action-macros/',root);await mkdir(macroSource,{recursive:true});await mkdir(macroDestination,{recursive:true});for(const macro of actionMacroDocuments())await writeFile(new URL(macro._id+'.json',macroSource),JSON.stringify(macro,null,2)+'\n');await compilePack(fileURLToPath(macroSource),fileURLToPath(macroDestination));console.log('Compiled native action macro compendium');
