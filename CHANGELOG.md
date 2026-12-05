@@ -1,3 +1,9 @@
+# 1.1.4 — 2026-12-05
+
+- Fix libWrapper array paths using quoted property keys, resolving the startup errors reported in both modules.
+- Repair Mirror Image message-wrapper registration at startup.
+- Added regression fixtures; live Foundry/GPU testing remains pending.
+
 # 1.1.3 — 2026-12-05
 
 - Register attack, spell-cast, spell-message, actor preparation, spell preparation, damage and form-choice adapters through libWrapper. Multiple internal adapters on Check.roll share one registration. Keep no-library fallbacks. This addresses the supplied non-libWrapper warnings involving Dailies, Toolbelt, PF2e Automations, Eidolon Helper and Stealth & Cover without hiding warnings.
