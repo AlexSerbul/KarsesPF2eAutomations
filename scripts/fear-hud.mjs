@@ -20,13 +20,13 @@ export function installFearActions(){
  const service=new FearService({rollSave});
  const request=installGMRequests({requestFlag:'fearRequest',replyType:'fear-result',label:'Feat action',handle:(payload,user)=>enqueue(async()=>{
   if(payload.op==='prepare')return service.prepare(payload,user);
-  if(payload.op==='save'&&user.isGM){const store=game.messages.get(payload.id),record=store?.getFlag(ID,'transaction');if(record?.rows[0]?.pending)return rollSave({...record,id:store.id});return;}
+  if(payload.op==='save'&&user.isGM){const store=game.messages.get(payload.id),record=store?.getFlag(ID,'transaction');if(record?.rows[0]?.pending)return service.promptSave({...record,id:store.id});return;}
   throw Error('Invalid feat request');
  })});
  const useAction=async payload=>rollPlayerAction(payload,await request({...payload,op:'prepare'}));
  const useForActor=async(action,actor)=>{try{const source=sourceForActor(actor);if(!source)throw Error('Control this actor’s scene token');return await useAction({action,source:source.uuid,targets:[...game.user.targets].map(token=>token.document.uuid)});}catch(error){ui.notifications.warn(error.message);}};
  Hooks.on('createChatMessage',message=>{if(activeGM()&&correlation(message))return enqueue(()=>service.resolve(message));});
- Hooks.on('updateChatMessage',message=>{if(activeGM()&&correlation(message))return enqueue(()=>service.resolve(message));});
+ Hooks.on('updateChatMessage',(message,change)=>{if(activeGM()&&change&&Object.hasOwn(change,'rolls')&&correlation(message))return enqueue(()=>service.resolve(message));});
  Hooks.on('renderChatMessageHTML',(message,html)=>{
   const root=html?.nodeType===1?html:html?.[0];if(message.getFlag(ID,'transaction')){if(root)root.hidden=true;return;}const rows=message.getFlag(ID,'results');if(!root||!rows)return;
   const ref=correlation(message);if(game.user.isGM&&ref&&rows.some(r=>r.pending)){

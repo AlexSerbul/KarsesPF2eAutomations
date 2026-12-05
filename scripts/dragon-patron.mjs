@@ -2,6 +2,10 @@ import {chooseDragonForm} from './dragon-picker.mjs';
 import {contentUUID} from './content.mjs';
 import {MODULE_ID as ID} from './settings.mjs';
 const actualCast=message=>message.item?.type==='spell'&&message.item.slug==='dragon-patron-form'&&!message.rolls?.length&&message.flags?.pf2e?.origin?.rollOptions?.includes('origin:action:slug:cast-a-spell');
+const patronSpell=item=>item?.type==='spell'&&((item.slug??item.system?.slug)==='dragon-patron-form'||item.flags?.[ID]?.customContentKey==='dragon-patron-form'||item.flags?.['multi-point-token-vision']?.customContentKey==='dragon-patron-form');
+const wrapped=new WeakSet();
+export function wrapPatronCast(original,apply){return async function(event,options={}){const message=await original.call(this,event,options);if(message?.id&&options.actualCast&&options.create!==false&&patronSpell(this)&&this.actor?.isOwner){const rank=Number(options.data?.castRank)||this.rank;await apply({id:message.id,uuid:message.uuid,actor:this.actor,item:this,token:message.token,flags:{...message.flags,pf2e:{...message.flags?.pf2e,origin:{...message.flags?.pf2e?.origin,castRank:rank,rollOptions:['origin:action:slug:cast-a-spell']}}}}, {},game.user.id);}return message;};}
+export function wrapPatronChoice(original,pick=chooseDragonForm){return async function(params){const item=this.item;if(this.flag!=='dragonForm'||!(item.slug??item.system?.slug)?.startsWith('spell-effect-dragon-patron-form')||this.selection)return original.call(this,params);const choices=params.ruleSource.choices;if(!Array.isArray(choices))return original.call(this,params);const selection=await pick(choices);if(!selection){params.ruleSource.ignored=true;for(const rule of item.rules??[])rule.ignored=true;return;}this.selection=params.ruleSource.selection=selection;return original.call(this,params);};}
 export function dragonEffectData(template,message,selection){
  const data=template.toObject?template.toObject():structuredClone(template);delete data._id;delete data.folder;delete data.ownership;
  const item=message.item,rank=Number(message.flags?.pf2e?.origin?.castRank??item.rank);if(!Number.isInteger(rank)||rank<6||rank>10)throw Error('Dragon Patron Form needs a valid cast rank (6–10)');
@@ -16,7 +20,7 @@ export function dragonEffectData(template,message,selection){
 export function installDragonPatron(){
  const pending=new Set();
  Hooks.on('preCreateChatMessage',message=>{if(actualCast(message)&&message.actor?.isOwner)message.updateSource({['flags.'+ID+'.dragonCastSource']:{actor:message.actor.uuid,spell:message.item.uuid,rank:Number(message.flags.pf2e.origin.castRank??message.item.rank)}});});
- Hooks.on('createChatMessage',async(message,_options,creatorId)=>{
+ const apply=async(message,_options,creatorId)=>{
   if((creatorId??message.author?.id)!==game.user.id||pending.has(message.id))return;
   pending.add(message.id);try{
    const snapshot=message.getFlag?.(ID,'dragonCastSource'),actor=message.actor??(snapshot?.actor?await fromUuid(snapshot.actor):null);if(!actor?.isOwner||!game.settings.get(ID,'dragonPatronEnabled')||!actualCast(message)&&!snapshot)return;
@@ -29,5 +33,7 @@ export function installDragonPatron(){
    if(effect&&!effect.flags?.pf2e?.rulesSelections?.dragonForm){await actor.deleteEmbeddedDocuments('Item',[effect.id]);return;}
    if(effect&&previous.length)await actor.deleteEmbeddedDocuments('Item',previous);
   }catch(error){ui.notifications.error(error.message);}finally{pending.delete(message.id);}
- });
+ };
+ Hooks.on('createChatMessage',apply);
+ Hooks.on('ready',()=>{const Spell=CONFIG.PF2E?.Item?.documentClasses?.spell??CONFIG.Item?.documentClasses?.spell;if(Spell?.prototype&&!wrapped.has(Spell.prototype)){wrapped.add(Spell.prototype);Spell.prototype.toMessage=wrapPatronCast(Spell.prototype.toMessage,apply);}const Choice=game.pf2e.RuleElements?.builtin?.ChoiceSet;if(Choice?.prototype&&!wrapped.has(Choice.prototype)){wrapped.add(Choice.prototype);Choice.prototype.preCreate=wrapPatronChoice(Choice.prototype.preCreate);}});
 }

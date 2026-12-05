@@ -1,3 +1,12 @@
+# 1.0.2 — 2026-12-05
+
+- Prevent chat flavor/result updates from repeating fear effects or opening another Scare to Death save. Guard automatic and manual save prompts with the same transaction revision. Preserve native kept rerolls.
+- Use the originating token image for module-applied fear immunity effects, with prototype-token and actor-image fallbacks.
+- Present one public ability entry: keep the native HUD shortcut macros internally addressable while hiding their backing pack from the Compendium directory. Existing quick-access UUIDs remain valid. User-imported world macros remain untouched.
+- Apply Dragon Patron Form directly from native actualCast as well as chat hooks; retain rank and owner checks. Use the damage-grouped picker when the effect is manually added too.
+- Native Spiritual Secret remains unchanged. Audit: damage conversion and added traits are native, while action timing, witch-only use and frequency still need player oversight; old damage-trait removal is not explicit in the native feat rules.
+- Validation: 63 automated checks passed; native pack build passed. Live multiplayer/HUD verification remains pending.
+
 # 1.0.1 — 2026-12-05
 
 - Fix init-time settings registration before game.user exists. Native check wrappers and spell casts can now read their registered settings; add an init-to-cast regression covering automatic Dragon Patron Form.

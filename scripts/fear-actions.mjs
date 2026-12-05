@@ -9,6 +9,7 @@ export function correlation(message){const options=message.flags?.pf2e?.context?
 const flag=(item,key)=>item.getFlag?.(ID,key)??item.getFlag?.(LEGACY_ID,key);
 const immune=(actor,traits)=>(actor.system?.attributes?.immunities??[]).some(i=>traits.includes(i.type)&&!i.exceptions?.length);
 const expired=item=>item.isExpired||item.system?.expired;
+export const immunityIcon=source=>source.texture?.src??source.object?.document?.texture?.src??source.actor?.prototypeToken?.texture?.src??source.actor?.img??'icons/svg/aura.svg';
 const dead=actor=>actor.statuses?.has?.('dead')||actor.hasCondition?.('dead');
 export async function validateAction(request,user){
  const config=FEAR_ACTIONS[request.action],source=await fromUuid(request.source);if(!config)throw Error('Unknown feat action');
@@ -64,29 +65,34 @@ export class FearService{
   const record=structuredClone(saved);record.id=store.id;const source=await fromUuid(record.source),author=message.author;
   if(!source?.actor||!author?.active||!author.isGM&&!source.actor.testUserPermission(author,'OWNER'))return;
   if(!ref.save&&author.id!==record.owner&&!author.isGM)return;
-  const roll=message.rolls?.[0];if(!roll||!Number.isFinite(roll.total))return;const fingerprint=JSON.stringify(roll.toJSON?.()??{total:roll.total,natural:roll.naturalResult});
+  const roll=message.rolls?.[0];if(!roll||!Number.isFinite(roll.total))return;const fingerprint=JSON.stringify({total:roll.total,natural:roll.naturalResult??roll.dice?.find(d=>d.faces===20)?.results?.find(r=>r.active!==false)?.result,degree:roll.degreeOfSuccess});
   if(ref.save){
-   if(!author.isGM||ref.revision!==record.revision||record.saveMessage===message.id&&record.saveRoll===fingerprint||!record.rows[0]?.pending&& !message.flags?.pf2e?.context?.isReroll)return;
+   if(!author.isGM||ref.revision!==record.revision||record.saveMessage===message.id&&(!message.flags?.pf2e?.context?.isReroll||record.saveRoll===fingerprint)||!record.rows[0]?.pending&& !message.flags?.pf2e?.context?.isReroll)return;
    // A kept reroll replaces the previous save effects, using the original check revision.
    await this.rollback(record);const target=await fromUuid(record.targets[0].uuid);if(!target?.actor)return;
    const degree=this.degree(message,record.saveDC),outcome=fearOutcome(record.action,3,degree);await this.apply(record,source,target,outcome);
-   record.saveMessage=message.id;record.saveRoll=fingerprint;record.rows[0]={...record.rows[0],pending:false,result:outcome.dead?immune(target.actor,['death'])?'Immune to death':'Dead':'Frightened 2; fleeing 1 round'};
+   record.saveMessage=message.id;record.saveRoll=fingerprint;record.savePrompt=null;record.rows[0]={...record.rows[0],pending:false,result:outcome.dead?immune(target.actor,['death'])?'Immune to death':'Dead':'Frightened 2; fleeing 1 round'};
    await store.setFlag(ID,'transaction',record);await this.publish(game.messages.get(record.checkMessage),record);await this.publish(message,{...record,rows:[{name:target.name,degree,result:record.rows[0].result}]});return;
   }
-  if(record.checkMessage===message.id&&record.checkRoll===fingerprint)return;
+  if(record.checkMessage===message.id&&(!message.flags?.pf2e?.context?.isReroll||record.checkRoll===fingerprint))return;
   if(record.checkMessage&&record.checkMessage!==message.id&&!message.flags?.pf2e?.context?.isReroll)return;
   if(message.actor?.uuid!==source.actor.uuid||!(message.flags.pf2e.context.options??[]).includes('action:'+record.action))return;
-  await this.rollback(record);record.revision=foundry.utils.randomID();record.checkMessage=message.id;record.checkRoll=fingerprint;record.saveMessage=null;record.rows=[];
+  await this.rollback(record);record.revision=foundry.utils.randomID();record.checkMessage=message.id;record.checkRoll=fingerprint;record.saveMessage=null;record.savePrompt=null;record.rows=[];
   for(let index=0;index<record.targets.length;index++){
    const entry=record.targets[index],target=await fromUuid(entry.uuid);if(!target?.actor)continue;
    if(!record.immunity.includes(target.actor.uuid)){
-    await target.actor.createEmbeddedDocuments('Item',[{name:'Immunity: '+FEAR_ACTIONS[record.action].name,type:'effect',img:'icons/sundries/books/book-red-exclamation.webp',system:{duration:{value:FEAR_ACTIONS[record.action].immunity/60,unit:'minutes',expiry:'turn-start',sustained:false},start:{value:record.start},rules:[]},flags:{[ID]:{fearImmunity:record.action,fearImmunityUntil:record.start+FEAR_ACTIONS[record.action].immunity,transaction:record.id}}}]);record.immunity.push(target.actor.uuid);
+    await target.actor.createEmbeddedDocuments('Item',[{name:'Immunity: '+FEAR_ACTIONS[record.action].name,type:'effect',img:immunityIcon(source),system:{context:{origin:{actor:source.actor.uuid,token:source.uuid,item:null,spellcasting:null,rollOptions:[]},target:{actor:target.actor.uuid,token:target.uuid},roll:null},duration:{value:FEAR_ACTIONS[record.action].immunity/60,unit:'minutes',expiry:'turn-start',sustained:false},start:{value:record.start},rules:[]},flags:{[ID]:{fearImmunity:record.action,fearImmunityUntil:record.start+FEAR_ACTIONS[record.action].immunity,transaction:record.id}}}]);record.immunity.push(target.actor.uuid);
    }
    const degree=this.degree(message,entry.dc,index===0),outcome=fearOutcome(record.action,degree);await this.apply(record,source,target,outcome);
    record.rows.push({name:entry.name,degree,pending:!!outcome.fortitude,result:outcome.fortitude?'Fortitude save required':outcome.selfFrightened?'User frightened 1':outcome.frightened?'Frightened '+outcome.frightened+(outcome.timed?'; '+outcome.timed+' 1 round':''):'Unaffected'});
   }
   await store.setFlag(ID,'transaction',record);await this.publish(message,record);
-  if(record.rows[0]?.pending)await this.rollSave?.(record);
+  if(record.rows[0]?.pending)await this.promptSave(record);
+ }
+ async promptSave(record){const store=game.messages.get(record.id),latest=store?.getFlag(ID,'transaction');if(!latest?.rows[0]?.pending||latest.revision!==record.revision||latest.savePrompt?.revision===record.revision)return;
+  await store.setFlag(ID,'transaction',{...latest,savePrompt:{revision:record.revision,state:'open'}});
+  try{const result=await this.rollSave?.(record),current=store.getFlag(ID,'transaction');if(current.revision===record.revision&&current.rows[0]?.pending)await store.setFlag(ID,'transaction',{...current,savePrompt:result===null?null:{revision:record.revision,state:'submitted'}});}
+  catch(error){const current=store.getFlag(ID,'transaction');if(current.revision===record.revision)await store.setFlag(ID,'transaction',{...current,savePrompt:null});throw error;}
  }
  degree(message,dc,primary=true){const roll=message.rolls[0],context=message.flags?.pf2e?.context;if(primary&&context?.dc?.value===dc&&Number.isInteger(roll.degreeOfSuccess))return roll.degreeOfSuccess;return sharedDegree(roll,dc,context?.dosAdjustments);}
  async publish(message,record){if(!message)return;await message.update({flavor:(message.flavor??'').replace(/<section class="kpa-result">[\s\S]*?<\/section>/g,'')+resultHTML(record.rows),[`flags.${ID}.results`]:record.rows});}

@@ -62,3 +62,9 @@ test('the initial native roll prompt executes on the owning player client, inclu
  const f=fixture();game.user=f.owner;let args,who;f.source.actor.getStatistic=()=>({check:{roll:async data=>{who=game.user.id;args=data;return null;}}});
  const result=await rollPlayerAction({action:'scare-to-death',source:'source',targets:['target']},{id:'transaction',penalty:0});assert.equal(result,null);assert.equal(who,'player');assert.equal(args.skipDialog,false);assert.equal(args.dc.slug,'will');assert.ok(args.extraRollOptions.includes('kpa:action:transaction'));assert.equal(f.target.actor.items.size,0);
 });
+test('chat updates and volatile Roll serialization never repeat Scare saves or Disturbing Knowledge effects',async()=>{
+ for(const action of ['scare-to-death','disturbing-knowledge']){const f=fixture(action),{id}=await f.prepare(),message=f.check(id,3);let count=0;message.rolls[0].toJSON=()=>({total:40,transient:++count});await f.service.resolve(message);const before=f.target.actor.items.size;await f.service.resolve(message);await f.service.resolve(message);assert.equal(f.target.actor.items.size,before);if(action==='scare-to-death'){const record=f.messages.get(id).getFlag(ID,'transaction');await f.service.promptSave(record);assert.equal(f.savePrompts.length,1);}}
+});
+test('immunity icon uses the source token, with a prototype-token fallback',async()=>{
+ const f=fixture('disturbing-knowledge');f.source.texture={src:'source-token.webp'};const {id}=await f.prepare();await f.service.resolve(f.check(id,2));assert.equal(f.target.actor.itemTypes.effect.find(i=>i.name.startsWith('Immunity:')).img,'source-token.webp');
+});
