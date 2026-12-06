@@ -59,3 +59,5 @@ Hotfix 1.1.4: Repair Mirror Image message-wrapper registration at startup. Numer
 Hotfix 1.1.5: native cast snapshots survive late actor/message resolution; Invisibility drops inherit the chat card’s cast level. No selected creature defaults Invisibility/Disappearance to the caster. Dragon Patron Form uses a compact scrollable picker while keeping all damage groups and casting-tradition highlights.
 
 Hotfix 1.1.6 restores the original spell-card automation for PF2e 7 (including HUD paths without the newer cast marker). Dragon Patron Form chat cards link to the full dragon list in the References compendium instead of embedding that long table. Its main spell rules, heightened statistics and form picker remain available.
+
+Version 1.1.7: Mirror Image now applies its native three-image effect on casting, once per cast. Recasting refreshes the existing effect rather than creating duplicates. Automated regression checks cover these paths; live Foundry rendering and latency still require in-world verification.

@@ -1,3 +1,7 @@
+## 1.1.7 — 2026-12-06
+
+Mirror Image now applies its native three-image effect on casting, once per cast. Recasting refreshes the existing effect rather than creating duplicates.
+
 # 1.1.6 — 2026-12-06
 
 - Restore the pre-split spell-card effect workflow on PF2e 7, whose native cards do not carry the newer actualCast marker. Invisibility, Disappearance and Dragon Patron Form again use the casting client's captured card/targets/rank; PF2e 8 retains its explicit native cast markers. Plain spell cards on PF2e 7 intentionally retain the earlier automation behavior.

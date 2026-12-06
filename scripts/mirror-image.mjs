@@ -1,3 +1,4 @@
+import {trackSpellCasts} from './spell-casts.mjs';
 import {chainMethod} from './wrappers.mjs';
 import {installGMRequests} from './gm-requests.mjs';
 import {MODULE_ID as ID} from "./settings.mjs";
@@ -217,7 +218,32 @@ async function resolveAfterFlat(original, data, options, {live, context, packet,
   return message;
 }
 
+export function installMirrorCasting(){
+ const running=new Set();
+ const apply=async(message,info,spell)=>{
+  const actor=spell?.actor??message.actor;
+  if(!enabled()||!actor?.isOwner)return;
+  const source=message.uuid??message.id;if(running.has(source)||(actor.itemTypes?.effect??[]).some(e=>e.getFlag?.(ID,'mirrorCast')===source))return;
+  running.add(source);try{
+    const template=await fromUuid('Compendium.pf2e.spell-effects.Item.'+EFFECT_ID);if(!template)throw Error('Native Mirror Image effect is unavailable');
+    const data=template.toObject();delete data._id;delete data.folder;delete data.ownership;
+    data.system.start={value:game.time.worldTime,initiative:game.combat?.combatant?.initiative??null};
+    data.system.context={origin:{actor:actor.uuid,item:info.spell,rollOptions:[]},target:null,roll:null};
+    data.flags??={};data.flags[ID]={...data.flags[ID],mirrorCast:source};
+    const old=mirrorEffect(actor);
+    if(old)await old.update({'system.badge.value':3,'system.duration':data.system.duration,'system.start':data.system.start,[`flags.${ID}.mirrorCast`]:source});
+    else await actor.createEmbeddedDocuments('Item',[data]);
+  }catch(error){ui.notifications.error(error.message);}finally{running.delete(source);}
+ };
+ trackSpellCasts({matches:spell=>spell?.type==='spell'&&(spell.slug??spell.system?.slug)==='mirror-image',cast:apply});
+ Hooks.on('createChatMessage',(message,_options,userId)=>{
+  const info=message.getFlag?.(ID,'nativeSpellCast');if(info?.slug!=='mirror-image'||(userId??message.author?.id)!==game.user.id)return;
+  return apply(message,info,message.item);
+ });
+}
+
 export function installMirrorImage() {
+  installMirrorCasting();
   const resolve=mirrorResolver({authority:()=>game.user.isGM&&game.users.activeGM?.id===game.user.id});
   const request=installGMRequests({handle:resolve,requestFlag:'mirrorRequest',replyType:'mirror-result',label:'Mirror Image',replyViaDocument:true});
   Hooks.on("preCreateChatMessage", message => {
