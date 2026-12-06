@@ -10,3 +10,5 @@ await compilePack(fileURLToPath(source),fileURLToPath(destination));
 console.log('Compiled native homebrew compendium: '+(await readdir(destination)).length+' files');
 
 const macroSource=new URL('dist/pack-source/action-macros/',root),macroDestination=new URL('packs/action-macros/',root);await mkdir(macroSource,{recursive:true});await mkdir(macroDestination,{recursive:true});for(const macro of actionMacroDocuments())await writeFile(new URL(macro._id+'.json',macroSource),JSON.stringify(macro,null,2)+'\n');await compilePack(fileURLToPath(macroSource),fileURLToPath(macroDestination));console.log('Compiled native action macro compendium');
+
+const referenceSource=new URL('dist/pack-source/references/',root),referenceDestination=new URL('packs/references/',root);await mkdir(referenceSource,{recursive:true});await mkdir(referenceDestination,{recursive:true});await writeFile(new URL('dragon-reference.json',referenceSource),await readFile(new URL('content/dragon-reference.json',root)));await compilePack(fileURLToPath(referenceSource),fileURLToPath(referenceDestination));console.log('Compiled native dragon reference journal');

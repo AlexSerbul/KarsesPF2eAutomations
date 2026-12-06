@@ -1,3 +1,10 @@
+# 1.1.6 — 2026-12-06
+
+- Restore the pre-split spell-card effect workflow on PF2e 7, whose native cards do not carry the newer actualCast marker. Invisibility, Disappearance and Dragon Patron Form again use the casting client's captured card/targets/rank; PF2e 8 retains its explicit native cast markers. Plain spell cards on PF2e 7 intentionally retain the earlier automation behavior.
+- Move the full dragon list into a native compendium reference journal with a stable page link. The Dragon Patron Form card keeps the spell mechanics and heightened text; existing actor copies are shortened at display preparation without rewriting their stored custom statistics.
+- Add the References compendium and verify its embedded journal page with Foundry's official compiler/extractor. Preserve the compact, scrollable, damage-grouped picker and tradition highlights.
+- Compared the PF2e 7.12.2 implementation served by the reported world with the pre-split module. 103 regression checks pass; live logged-in world verification remains pending.
+
 # 1.1.5 — 2026-12-06
 
 - Capture real native casts from authoritative spell origin metadata even before the message actor getter resolves. Persist missing cast snapshots after native publication and process late metadata for Invisibility/Disappearance and Dragon Patron Form. Ordinary send-to-chat is still excluded.

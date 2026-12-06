@@ -57,3 +57,5 @@ Hotfix 1.1.3 registers native method adaptations with libWrapper, preserving oth
 Hotfix 1.1.4: Repair Mirror Image message-wrapper registration at startup. Numeric wrapper paths now use libWrapper-compatible quoted keys. Update both companion modules and reload all clients.
 
 Hotfix 1.1.5: native cast snapshots survive late actor/message resolution; Invisibility drops inherit the chat card’s cast level. No selected creature defaults Invisibility/Disappearance to the caster. Dragon Patron Form uses a compact scrollable picker while keeping all damage groups and casting-tradition highlights.
+
+Hotfix 1.1.6 restores the original spell-card automation for PF2e 7 (including HUD paths without the newer cast marker). Dragon Patron Form chat cards link to the full dragon list in the References compendium instead of embedding that long table. Its main spell rules, heightened statistics and form picker remain available.

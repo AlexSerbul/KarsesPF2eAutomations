@@ -1,0 +1,7 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {readFile,mkdir,mkdtemp,writeFile,readdir} from 'node:fs/promises';import {compilePack,extractPack} from '@foundryvtt/foundryvtt-cli';import {compactDragonDescription,DRAGON_REFERENCE_UUID} from '../scripts/dragon-reference.mjs';
+test('dragon description keeps its rules but moves the long table into a linked native journal',async()=>{
+ const ref=JSON.parse(await readFile(new URL('../content/dragon-reference.json',import.meta.url),'utf8'));
+ const html='<p>Battle form statistics</p>'+ref.pages[0].text.content+'<p>Heightened (10th)</p>';
+ const short=compactDragonDescription(html);assert.doesNotMatch(short,/<table/);assert.match(short,/Battle form statistics/);assert.match(short,/Heightened/);assert.ok(short.includes(DRAGON_REFERENCE_UUID));assert.ok(ref.pages[0].text.content.includes('<table'));
+ await mkdir('dist',{recursive:true});const root=await mkdtemp('dist/reference-check-');await mkdir(root+'/source');await writeFile(root+'/source/reference.json',JSON.stringify(ref));await compilePack(root+'/source',root+'/db');await extractPack(root+'/db',root+'/out');const files=(await readdir(root+'/out')).filter(f=>f.endsWith('.json'));assert.equal(files.length,1);const result=JSON.parse(await readFile(root+'/out/'+files[0],'utf8'));assert.equal(result.pages[0]._id,'DragonTablePage1');assert.match(result.pages[0].text.content,/<th>Dragon<\/th>/);
+});

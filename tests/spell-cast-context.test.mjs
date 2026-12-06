@@ -36,3 +36,11 @@ test('a native cast missing its pre-create snapshot applies from the published l
  const spell=new Spell();await spell.toMessage();assert.equal(effects.length,0);
  await spell.toMessage(null,{actualCast:true,data:{castRank:4}});assert.equal(effects.length,1);assert.equal(effects[0].system.level.value,4);assert.equal(effects[0].system.duration.value,1);
 });
+
+test('PF2e 7.12.2 spell cards retain the pre-split automatic effect snapshot without newer cast markers',()=>{
+ const hooks=new Map();globalThis.Hooks={on:(name,fn)=>hooks.set(name,fn)};
+ const spell={type:'spell',slug:'invisibility',id:'spell',uuid:'Actor.caster.Item.spell',rank:4,actor:{uuid:'Actor.caster',isOwner:true}};
+ globalThis.game={system:{version:'7.12.2'},user:{targets:new Set()},actors:new Map()};globalThis.fromUuidSync=()=>spell;
+ trackSpellCasts({matches:s=>s.slug==='invisibility'});const message={item:spell,rolls:[],flags:{pf2e:{origin:{uuid:spell.uuid,castRank:4,rollOptions:['origin:item:type:spell']}}},updateSource:change=>{message.snapshot=change['flags.'+ID+'.nativeSpellCast'];}};
+ hooks.get('preCreateChatMessage')(message);assert.equal(message.snapshot.rank,4);assert.equal(message.snapshot.slug,'invisibility');
+});
