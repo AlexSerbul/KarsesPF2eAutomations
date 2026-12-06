@@ -3,3 +3,12 @@
 
 .kpa-dragon-groups details{border:1px solid var(--color-border-light-2,#76578d);border-radius:6px;margin:6px 0;padding:6px 10px}.kpa-dragon-groups summary{cursor:pointer;font-weight:bold}.kpa-dragon-groups summary span{opacity:.65;font-weight:normal}.kpa-dragon-groups details>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding-top:8px}.kpa-dragon-groups label{display:flex;align-items:center;gap:7px;cursor:pointer;padding:4px;border-radius:4px}.kpa-dragon-groups label:has(input:checked){background:#875daf35}
 .kpa-dragon-groups .kpa-tradition-match{color:#18743d;background:#4faf6530;border:1px solid #3a9857}.kpa-tradition-badge{font-size:.72em;font-weight:bold;margin-left:auto}.theme-dark .kpa-dragon-groups .kpa-tradition-match{color:#8dedaa}
+
+.kpa-dragon-picker .kpa-dragon-hint{font-size:.85em;margin:0 0 6px}
+.kpa-dragon-picker .kpa-dragon-groups{max-height:min(55vh,380px);overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;overscroll-behavior:contain;padding-right:4px}
+.kpa-dragon-picker .kpa-dragon-groups details{margin:3px 0;padding:3px 6px;border-radius:4px}
+.kpa-dragon-picker .kpa-dragon-groups details>div{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding-top:3px}
+.kpa-dragon-picker .kpa-dragon-groups label{font-size:.85em;gap:4px;padding:2px 4px;min-width:0;line-height:1.2}
+.kpa-dragon-picker .kpa-dragon-groups label>span:first-of-type{overflow-wrap:anywhere}
+.kpa-dragon-picker .kpa-dragon-groups input{flex:0 0 auto;margin:0}
+@media(max-width:640px){.kpa-dragon-picker .kpa-dragon-groups details>div{grid-template-columns:repeat(2,minmax(0,1fr))}}

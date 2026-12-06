@@ -38,22 +38,31 @@ export function linkedInvisibilityDescription(item){const slug=item.slug??item.s
 
 export function installInvisibility() {
   const authority = () => game.user.isGM && game.users.activeGM?.id === game.user.id;
+  Hooks.on('preCreateItem',item=>{
+    if(item.type!=='effect'||!managed(item)||item.getFlag?.(ID,'disappearanceSpell'))return;
+    const context=item.system?.context?.origin;
+    const spell=context?.item?globalThis.fromUuidSync?.(context.item):null;
+    const rank=Number(context?.castRank??context?.spellcasting?.rank??item.system?.level?.value??spell?.rank);
+    if(!Number.isInteger(rank)||rank<2||rank>10)return;
+    const data=invisibilityEffect(rank);item.updateSource({'system.level.value':rank,'system.duration':data.system.duration,
+      [`flags.${ID}.invisibilitySpell`]:{...managed(item),...data.flags[ID].invisibilitySpell}});
+  });
   const matches=item=>item?.type==='spell'&&['invisibility','disappearance'].includes(item.slug??item.system?.slug);
   trackSpellCasts({matches});
   Hooks.on('ready',()=>{const Spell=CONFIG.PF2E?.Item?.documentClasses?.spell;if(!Spell)return;chainMethod(Spell.prototype,'prepareDerivedData','CONFIG.PF2E.Item.documentClasses.spell.prototype.prepareDerivedData',original=>function(...args){const result=original.apply(this,args);linkedInvisibilityDescription(this);return result;},'WRAPPER');for(const actor of game.actors??[])for(const item of actor.itemTypes?.spell??[])linkedInvisibilityDescription(item);for(const item of game.items??[])if(item.type==='spell')linkedInvisibilityDescription(item);});
   Hooks.on("createChatMessage", message => {if(authority()&&message.flags?.pf2e?.context?.type==="attack-roll"&&message.actor)return enqueue(()=>endHostileInvisibility(message.actor));});
-  Hooks.on("createChatMessage", message => {
+  const applyCast = message => {
     if (!authority() || !game.settings.get(ID, "invisibilityEnabled") || !message.getFlag(ID, "nativeSpellCast")) return;
     return enqueue(async () => {
       if (message.getFlag(ID, "invisibilityCastProcessed")) return;
       const cast=message.getFlag(ID,'nativeSpellCast');if(!['invisibility','disappearance'].includes(cast.slug))return;
       const caster=message.actor??await fromUuid(cast.actor),author=message.author;if(!author||!caster||(author.isGM!==true&&!caster.testUserPermission?.(author,'OWNER')))return;
       const targets=cast.targets??[];
-      if (targets.length !== 1) {
+      if (targets.length > 1) {
         ui.notifications.warn("Karses PF2e Automations: target exactly one creature before casting Invisibility or Disappearance. No effect was applied.");
         return;
       }
-      const target = await fromUuid(targets[0]);
+      const target = targets.length ? await fromUuid(targets[0]) : {actor:caster};
       if (!target?.actor?.isOfType?.("creature")) return;
       const rank = Number(cast.rank);
       if (!Number.isInteger(rank) || rank < (cast.slug === "disappearance" ? 8 : 2) || rank > 10) return;
@@ -61,10 +70,12 @@ export function installInvisibility() {
       if ((target.actor.itemTypes?.effect ?? []).some(item => managed(item)?.source === source)) {
         await message.setFlag(ID, "invisibilityCastProcessed", true); return;
       }
-      const effect = message.item.slug === "disappearance" ? disappearanceEffect(rank) : invisibilityEffect(rank);
+      const effect = cast.slug === "disappearance" ? disappearanceEffect(rank) : invisibilityEffect(rank);
       effect.flags[ID].invisibilitySpell.source = message.uuid ?? message.id;
       await target.actor.createEmbeddedDocuments("Item", [effect]);
       await message.setFlag(ID, "invisibilityCastProcessed", true);
     });
-  });
+  };
+  Hooks.on("createChatMessage",applyCast);
+  Hooks.on("updateChatMessage",applyCast);
 }

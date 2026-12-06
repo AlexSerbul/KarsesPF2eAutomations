@@ -25,8 +25,9 @@ export function installDragonPatron(){
  const apply=async(message,_options,creatorId)=>{
   if((creatorId??message.author?.id)!==game.user.id||pending.has(message.id))return;
   pending.add(message.id);try{
-   const snapshot=message.getFlag?.(ID,'dragonCastSource'),actor=message.actor??(snapshot?.actor?await fromUuid(snapshot.actor):null);if(!actor?.isOwner||!game.settings.get(ID,'dragonPatronEnabled')||!actualCast(message)&&!snapshot)return;
-   if(!message.actor||!message.item){const spell=await fromUuid(snapshot?.spell);if(!spell)return;message={id:message.id,uuid:message.uuid,actor,item:spell,token:message.token,flags:{...message.flags,pf2e:{...message.flags.pf2e,origin:{...message.flags.pf2e.origin,castRank:snapshot.rank}}}};}
+   const nativeCast=message.getFlag?.(ID,'nativeSpellCast');
+   const snapshot=message.getFlag?.(ID,'dragonCastSource')??(nativeCast?.slug==='dragon-patron-form'?nativeCast:null),actor=message.actor??(snapshot?.actor?await fromUuid(snapshot.actor):null);if(!actor?.isOwner||!game.settings.get(ID,'dragonPatronEnabled')||!actualCast(message)&&!snapshot)return;
+   if(!message.actor||!message.item){const spell=await fromUuid(snapshot?.spell);if(!spell)return;message={id:message.id,uuid:message.uuid,actor,item:spell,token:message.token,flags:{...message.flags,pf2e:{...message.flags.pf2e,origin:{...message.flags.pf2e.origin,castRank:snapshot.rank,rollOptions:['origin:action:slug:cast-a-spell']}}}};}
    if((actor.itemTypes.effect??[]).some(i=>i.getFlag(ID,'dragonCast')===(message.uuid??message.id)))return;
    const document=await fromUuid(contentUUID('dragon-patron-form-effect'));if(!document)throw Error('Dragon Patron Form compendium effect is unavailable; reinstall the module package');const template=document.toObject();const choices=template.system.rules.find(r=>r.key==='ChoiceSet'&&r.flag==='dragonForm');choices.choices=await installedDragonChoices(choices.choices);
    const previous=(actor.itemTypes.effect??[]).filter(i=>(i.slug??i.system.slug)?.startsWith('spell-effect-dragon-patron-form')).map(i=>i.id);
@@ -37,6 +38,7 @@ export function installDragonPatron(){
   }catch(error){ui.notifications.error(error.message);}finally{pending.delete(message.id);}
  };
  Hooks.on('createChatMessage',apply);
+ Hooks.on('updateChatMessage',apply);
  trackSpellCasts({matches:patronSpell,cast:(message,info,item)=>apply({id:message.id,uuid:message.uuid,actor:item.actor,item,token:message.token,flags:{...message.flags,pf2e:{...message.flags?.pf2e,casting:{...message.flags?.pf2e?.casting,tradition:info.tradition},origin:{...message.flags?.pf2e?.origin,castRank:info.rank,rollOptions:['origin:action:slug:cast-a-spell']}}}}, {},game.user.id)});
  Hooks.on('ready',()=>{const Choice=game.pf2e.RuleElements?.builtin?.ChoiceSet;if(Choice?.prototype&&!wrapped.has(Choice.prototype)){wrapped.add(Choice.prototype);chainMethod(Choice.prototype,'preCreate','game.pf2e.RuleElements.builtin.ChoiceSet.prototype.preCreate',wrapPatronChoice);}});
 }

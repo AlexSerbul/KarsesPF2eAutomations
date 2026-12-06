@@ -55,3 +55,5 @@ Exploration review: Search/Avoid Notice caches, native sheet activation and effe
 Hotfix 1.1.3 registers native method adaptations with libWrapper, preserving other modules' chains instead of reassigning managed functions. Mirror Image and Guiding Shot share one Check.roll registration; spell casting and actor preparation retain their original arguments and returns. Contextual cloned spell damage re-enters the complete managed chain. Update Stealth & Cover to 1.9.1 as well and reload all clients. The supplied warning paths were addressed; live acceptance with the complete installed stack is still required.
 
 Hotfix 1.1.4: Repair Mirror Image message-wrapper registration at startup. Numeric wrapper paths now use libWrapper-compatible quoted keys. Update both companion modules and reload all clients.
+
+Hotfix 1.1.5: native cast snapshots survive late actor/message resolution; Invisibility drops inherit the chat card’s cast level. No selected creature defaults Invisibility/Disappearance to the caster. Dragon Patron Form uses a compact scrollable picker while keeping all damage groups and casting-tradition highlights.

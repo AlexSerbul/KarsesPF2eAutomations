@@ -1,3 +1,10 @@
+# 1.1.5 — 2026-12-06
+
+- Capture real native casts from authoritative spell origin metadata even before the message actor getter resolves. Persist missing cast snapshots after native publication and process late metadata for Invisibility/Disappearance and Dragon Patron Form. Ordinary send-to-chat is still excluded.
+- Respect the cast rank when dragging Invisibility's effect from a native spell card: ranks 2–3 last 10 minutes and end after hostile actions; ranks 4+ last 1 minute and persist. Invisibility/Disappearance with no selected target apply to the caster; multiple targets still require a single target.
+- Make the Dragon Form picker compact with three-column choices, short matching-tradition indicators, a bounded scroll area and two-column small-screen fallback. Preserve collapsible damage groups and green tradition highlights.
+- Regression fixtures cover missing actor metadata, heightened manual drops, cast deduplication and picker constraints. Live Foundry/GPU testing remains pending.
+
 # 1.1.4 — 2026-12-05
 
 - Fix libWrapper array paths using quoted property keys, resolving the startup errors reported in both modules.
