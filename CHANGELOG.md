@@ -1,3 +1,11 @@
+## 1.1.8 — 2026-12-06
+
+- Add Falcon Swoop to the feat-gated PF2e HUD action list with a draggable quick-access shortcut, distinct icon and a persistent native compendium effect. Its feat chat card also offers Ready Falcon Swoop.
+- Readying requires a current fly Speed and creates one effect. The next native weapon/unarmed Strike checks native token distance, melee reach or the first ranged increment, and applies native ephemeral Off-Guard only when the initiating token attacks from a higher elevation. It does not give the target a persistent condition.
+- Retain the native Strike prompt, MAP, other rule effects and options. Remove the opportunity after a completed Strike; cancelled dialogs, previews and rejected range checks retain it. Alternate usages and all MAP variants share the workflow; concurrent activations/Strikes are guarded. Native current-turn expiry prevents carrying the opportunity into a later turn. Movement, action expenditure and flourish legality remain table-controlled.
+- Audit Double Prey: the supplied installed PF2e Automations build and audited 1.4.12/1.4.13 sources already accept two selected targets from one Hunt Prey activation with feat:double-prey. Preserve that provider; no duplicate Hunt Prey listener or effects are added.
+- Validation: 113 regression checks pass, including official Foundry compendium compilation/extraction. Live multiplayer HUD and native rule-element application still need in-world acceptance.
+
 ## 1.1.7 — 2026-12-06
 
 Mirror Image now applies its native three-image effect on casting, once per cast. Recasting refreshes the existing effect rather than creating duplicates.

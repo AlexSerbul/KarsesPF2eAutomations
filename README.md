@@ -1,4 +1,4 @@
-# KarsesPF2eAutomations 1.0.1
+# KarsesPF2eAutomations 1.1.8
 
 Spell and feat automation for Pathfinder Second Edition in Foundry VTT 13 and newer. No artificial Foundry or PF2e upper-version cap. Current native API target: Foundry 14.371 / PF2e 8.7.x; future native API compatibility is not guaranteed.
 
@@ -61,3 +61,13 @@ Hotfix 1.1.5: native cast snapshots survive late actor/message resolution; Invis
 Hotfix 1.1.6 restores the original spell-card automation for PF2e 7 (including HUD paths without the newer cast marker). Dragon Patron Form chat cards link to the full dragon list in the References compendium instead of embedding that long table. Its main spell rules, heightened statistics and form picker remain available.
 
 Version 1.1.7: Mirror Image now applies its native three-image effect on casting, once per cast. Recasting refreshes the existing effect rather than creating duplicates. Automated regression checks cover these paths; live Foundry rendering and latency still require in-world verification.
+
+## Falcon Swoop
+
+With Falcon Swoop on the actor and a current fly Speed, control the acting token and click Falcon Swoop in the PF2e HUD Skills sidebar. Drag that action into HUD quick access if desired. The feat chat card also has a Ready Falcon Swoop button. This applies the compendium Effect: Falcon Swoop once. Fly twice manually and make your normal weapon/unarmed Strike during that movement. At Strike time, the native token distance must be within reach or the first ranged increment. If the acting token’s displayed elevation is higher than the target’s, native ephemeral Off-Guard applies to that Strike only. Equal/lower elevation grants no Off-Guard. The native Strike prompt, MAP and other modifiers remain in control. The effect is consumed on a completed Strike, not on cancellation/formula preview; it expires at the end of the current combat turn. Outside combat it has a six-second fallback. Fly movement, action expenditure and the once-per-turn flourish restriction remain table-controlled.
+
+Rules reference: native PF2e Falcon Swoop feat DUpcEx0yMHGSU6o5 (Howl of the Wild); [rules text](https://pf2e.fyi/feat/falcon-swoop). The effect uses the native Off-Guard condition and does not mutate the target’s actor or detection state. Native rerolls retain the original attack context/DC rather than rearming the effect.
+
+## Double Prey with PF2e Automations
+
+The supplied installed PF2e Automations build already supports this, as do audited versions 1.4.12 and 1.4.13: put Double Prey on the actor, select both creatures as targets, then activate the existing Hunt Prey action once. Its handler checks feat:double-prey and applies its prey effect to both targets. We deliberately do not add a second Hunt Prey handler or duplicate effects. Keep that provider’s Hunt Prey rule enabled. This is a code audit of the supplied provider, not live-world verification.
