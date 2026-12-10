@@ -12,3 +12,5 @@
 .kpa-dragon-picker .kpa-dragon-groups label>span:first-of-type{overflow-wrap:anywhere}
 .kpa-dragon-picker .kpa-dragon-groups input{flex:0 0 auto;margin:0}
 @media(max-width:640px){.kpa-dragon-picker .kpa-dragon-groups details>div{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.kpa-art-editor [data-art-list]{max-height:58vh;overflow:auto;scrollbar-gutter:stable}.kpa-art-editor fieldset{margin:8px 0;padding:12px;border:1px solid var(--color-border-light-primary,#888);border-radius:6px}.kpa-art-editor label{display:flex;flex-direction:column;gap:4px;margin:6px 0}.kpa-art-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.kpa-art-order{display:flex;gap:5px;justify-content:flex-end}.kpa-art-order button{width:auto}.kpa-art-path{display:flex;gap:5px}.kpa-art-path input{flex:1}.kpa-art-path button{flex:0 0 34px}.kpa-art-drop{padding:12px;border:1px dashed #888;text-align:center;border-radius:4px}.kpa-art-editor [hidden]{display:none!important}

@@ -1,3 +1,4 @@
+import {installTokenArt} from './token-art.mjs';
 import {installLegend} from './legend.mjs';
 import {installFalconSwoop} from './falcon-swoop.mjs';
 import {chainMethod} from './wrappers.mjs';
@@ -15,7 +16,7 @@ Hooks.once('init',registerSettings);
 let installed=false;
 Hooks.once('setup',()=>{
  const legacy=game.modules.get('multi-point-token-vision');if(legacy?.active&&foundry.utils.isNewerVersion('1.8.0',legacy.version)){ui.notifications.error('Update the original module to Stealth & Cover 1.8.0 before enabling Automations.');return;}installed=true;
- installLegend();installFalconSwoop();installShortcutPresentation();installRetreat();installContentMigration();installDragonPatron();installFearActions();installGuidingShot();installAthleticsReview();installInvisibility();installMirrorImage();
+ installTokenArt();installLegend();installFalconSwoop();installShortcutPresentation();installRetreat();installContentMigration();installDragonPatron();installFearActions();installGuidingShot();installAthleticsReview();installInvisibility();installMirrorImage();
  game.modules.get(ID).api={...game.modules.get(ID).api,endHostileInvisibility};
 });
 Hooks.once('ready',()=>{if(!installed)return;migrateSettings().catch(e=>ui.notifications.error(e.message));chainMethod(game.pf2e.Check,'roll','game.pf2e.Check.roll',wrapMirrorRoll);});

@@ -1,3 +1,10 @@
+## 1.3.0 — 2026-12-10
+
+- Add Advanced Token Image Settings in placed/prototype token configuration, with condition, persistent effect and strict low-HP triggers, ordered priority, native image picking/transitions, scale and X/Y artwork offsets.
+- Apply overrides like a Token Image rule without changing saved base texture, token coordinates or occupied squares. First match owns the entire appearance; restore native base/next winner on expiry. Preserve dynamic rings and movement animations.
+- Restrict editing to GMs or Trusted users with existing native token permissions; regular players see results without editor access. Batch relevant actor changes and suppress identical/unrelated transitions.
+- Validation: 159 automated tests, syntax checks and package build; no live-world UI claim.
+
 ## 1.2.0 — 2026-12-10
 
 - Add Bodyguard and Eternal Legend daily choices, Immovable Object protections, Eyes That See Eternity, Unstoppable Force activation/cooldown and Fight Through Oblivion. See LEGEND.md for rules and table choices.
