@@ -71,3 +71,5 @@ Rules reference: native PF2e Falcon Swoop feat DUpcEx0yMHGSU6o5 (Howl of the Wil
 ## Double Prey with PF2e Automations
 
 The supplied installed PF2e Automations build already supports this, as do audited versions 1.4.12 and 1.4.13: put Double Prey on the actor, select both creatures as targets, then activate the existing Hunt Prey action once. Its handler checks feat:double-prey and applies its prey effect to both targets. We deliberately do not add a second Hunt Prey handler or duplicate effects. Keep that provider’s Hunt Prey rule enabled. This is a code audit of the supplied provider, not live-world verification.
+
+Guardian and mythic feat support: see [LEGEND.md](LEGEND.md) for activation, daily integration, counteract prompts and native resolution boundaries. Update Stealth & Cover to 1.10.3 for verified Truesight contacts.

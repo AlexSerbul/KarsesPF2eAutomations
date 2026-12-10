@@ -1,0 +1,70 @@
+import {MODULE_ID as ID} from './settings.mjs';
+import {featFor,effectFor,EFFECT_UUID,runtimeEffect,hp,conditionValue} from './legend-policy.mjs';
+import {updateValue,writeValue} from './legend-protection.mjs';
+export const oblivionState=actor=>actor?.getFlag?.(ID,'oblivion')??{};
+export function prepareOblivionHP(actor,change,options={}){
+ if(options.damageUndo||options.kpaOblivionHealing)return;
+ const next=updateValue(change,'system.attributes.hp.value');if(!Number.isFinite(next))return;
+ const state=oblivionState(actor);
+ if(state.active&&hp(actor)===0&&next>0){writeValue(change,'system.attributes.hp.value',0);return;}
+ if(hp(actor)>0&&next===0&&featFor(actor,'fight-through-oblivion')&&!actor.hasCondition?.('dying')){
+  writeValue(change,'flags.'+ID+'.oblivion',{active:true,generation:foundry.utils.randomID(),wounded:conditionValue(actor,'wounded'),turn:null,existingConditions:(actor.itemTypes?.condition??[]).map(c=>c.id)});
+ }
+}
+export function oblivionStrikeDamage(message){
+ const f=message.flags?.pf2e,a=f?.appliedDamage;
+ return !!a&&!a.isHealing&&f.context?.type==='damage-taken'&&(f.context.options??[]).includes('action:strike')&&a.updates?.some(u=>['system.attributes.hp.value','system.attributes.hp.temp'].includes(u.path)&&u.value>0);
+}
+export class OblivionService {
+ constructor(){this.queue=Promise.resolve();}
+ enqueue(task){const next=this.queue.catch(()=>{}).then(task);this.queue=next.catch(e=>console.error(ID+' | Fight Through Oblivion',e));return next;}
+ async synchronize(actor){
+  let state=oblivionState(actor);const effect=effectFor(actor,'oblivion');
+  if(state.active&&!featFor(actor,'fight-through-oblivion')){await actor.setFlag(ID,'oblivion',{...state,active:false});state=oblivionState(actor);}
+  if(state.active&&hp(actor)===0&&!effect){const template=await fromUuid(EFFECT_UUID('oblivion'));if(!template)throw Error('Fight Through Oblivion effect unavailable');await actor.createEmbeddedDocuments('Item',[runtimeEffect(template,actor)]);}
+  if(state.active&&hp(actor)>0){await actor.setFlag(ID,'oblivion',{...state,active:false});}
+  if((!oblivionState(actor).active||hp(actor)>0)&&effect)await actor.deleteEmbeddedDocuments('Item',[effect.id]);
+ }
+ async endTurn(actor,key){
+  const state=oblivionState(actor);if(!state.active||hp(actor)!==0||state.turn===key)return;
+  const wounded=conditionValue(actor,'wounded')+1;
+  await actor.setFlag(ID,'oblivion',{...state,turn:key,wounded,active:wounded<4});
+  if(wounded<4){await actor.increaseCondition('wounded',{value:wounded});return;}
+  const effect=effectFor(actor,'oblivion');if(effect)await actor.deleteEmbeddedDocuments('Item',[effect.id]);
+  for(const c of [...(actor.itemTypes?.condition??[])].filter(c=>c.slug==='wounded'))await actor.deleteEmbeddedDocuments('Item',[c.id]);
+  await actor.increaseCondition('unconscious');await actor.increaseCondition('dying',{value:1});
+ }
+ async damage(message){
+  if(!oblivionStrikeDamage(message))return;
+  const origin=message.flags.pf2e.origin,actor=await fromUuid(origin?.actor),target=await fromUuid(message.flags.pf2e.appliedDamage.uuid),item=await fromUuid(origin?.uuid);
+  if(!actor||!featFor(actor,'fight-through-oblivion')||!target||!item?.isOfType?.('weapon','melee')||!actor.isEnemyOf?.(target)||!oblivionState(actor).active||hp(actor)!==0||message.getFlag(ID,'oblivionResolved'))return;
+  await message.setFlag(ID,'oblivionResolved',true);
+  const generation=oblivionState(actor).generation,roll=await new Roll('4d8+30').evaluate();
+  await roll.toMessage({speaker:ChatMessage.getSpeaker({actor}),flavor:'Fight Through Oblivion — healing'});
+  // The serial GM queue and generation guard make multiple damage buttons/targets heal once.
+  if(!oblivionState(actor).active||oblivionState(actor).generation!==generation)return;
+  const state=oblivionState(actor);await actor.setFlag(ID,'oblivion',{...state,active:false,healingMessage:message.id});
+  const effect=effectFor(actor,'oblivion');if(effect)await actor.deleteEmbeddedDocuments('Item',[effect.id]);
+  const token=actor.getActiveTokens?.(true,true)?.[0];
+  if(token)await actor.applyDamage({damage:-roll.total,token,kpaOblivionHealing:true});
+  else await actor.update({'system.attributes.hp.value':Math.min(actor.hitPoints.max,roll.total)},{kpaOblivionHealing:true});
+ }
+}
+export function installOblivion(service,activeGM){
+ Hooks.on('preUpdateActor',prepareOblivionHP);
+ Hooks.on('updateActor',(actor,change)=>{if(activeGM()&&(updateValue(change,'flags.'+ID+'.oblivion')!==undefined||updateValue(change,'system.attributes.hp.value')!==undefined))return service.enqueue(()=>service.synchronize(actor));});
+ Hooks.on('createChatMessage',message=>{if(activeGM())return service.enqueue(()=>service.damage(message));});
+ Hooks.on('updateCombat',(combat,change)=>{
+  if(!activeGM()||!['round','turn'].some(k=>Object.hasOwn(change,k)))return;
+  const previous=combat.previous;if(previous?.combatantId){const c=combat.combatants.get(previous.combatantId);if(c?.actor)return service.enqueue(()=>service.endTurn(c.actor,combat.id+':'+previous.round+':'+previous.turn));}
+ });
+ Hooks.on('deleteItem',item=>{if(activeGM()&&item.actor&&item.getFlag?.(ID,'legendEffect')==='oblivion'&&oblivionState(item.actor).active)return service.enqueue(()=>item.actor.setFlag(ID,'oblivion',{...oblivionState(item.actor),active:false,manuallyEnded:true}));if(activeGM()&&item.actor&&item.type==='feat'&&(item.slug==='fight-through-oblivion'||String(item.sourceId??'').endsWith('.fwdnRUW6TVwjiAoq')))return service.enqueue(()=>service.synchronize(item.actor));});
+ Hooks.once('ready',()=>{if(activeGM())for(const actor of game.actors)if(oblivionState(actor).active)service.enqueue(()=>service.synchronize(actor));});
+}
+export function wrapOblivionDamage(original){
+ return async function(args){
+  const amount=typeof args?.damage==='number'?args.damage:args?.damage?.total;
+  if(featFor(this,'fight-through-oblivion')&&oblivionState(this).active&&!args?.kpaOblivionHealing&&Number.isFinite(amount)&&(amount<0||amount>0&&!effectFor(this,'oblivion'))){ui.notifications.info(amount<0?'Fight Through Oblivion prevents this healing.':'Fight Through Oblivion grants damage immunity.');return this;}
+  return original.call(this,args);
+ };
+}

@@ -37,7 +37,7 @@ async function visit(path) {
 for (const entry of manifest.esmodules) await visit(entry);
 async function packFiles(path){const list=[];for(const entry of await readdir(new URL(path+'/',root),{withFileTypes:true})){const file=path+'/'+entry.name;if(['LOCK','LOG','LOG.old'].includes(entry.name))continue;if(entry.isDirectory())list.push(...await packFiles(file));else list.push(file);}return list;}
 const packEntries=(await Promise.all(manifest.packs.map(pack=>packFiles(pack.path)))).flat();
-const files = [...new Set(['module.json','README.md','CHANGELOG.md','content/dragon-patron-form.json','content/dragon-reference.json','content/DRAGON-PATRON-FORM.md','content/ORC-NOTICE.md','content/PF2E-LICENSE.txt','icons/disturbing-knowledge.svg','icons/scare-to-death.svg','icons/falcon-swoop.svg',...runtime,...packEntries,...(manifest.styles??[])])];
+const files = [...new Set(['module.json','README.md','CHANGELOG.md','LEGEND.md','content/dragon-patron-form.json','content/dragon-reference.json','content/DRAGON-PATRON-FORM.md','content/ORC-NOTICE.md','content/PF2E-LICENSE.txt','icons/disturbing-knowledge.svg','icons/scare-to-death.svg','icons/falcon-swoop.svg',...runtime,...packEntries,...(manifest.styles??[])])];
 for (const path of files) {
   if (path.includes("..") || path.startsWith("/")) throw Error("Invalid package path");
   const bytes = await readFile(new URL(path, root));

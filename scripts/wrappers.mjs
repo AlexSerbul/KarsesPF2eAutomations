@@ -12,3 +12,13 @@ export function chainMethod(object,key,path,adapt,type='MIXED'){
   else {const original=object[key];object[key]=function(...args){return run.call(this,original,...args);};}
   methods.set(key,record);return true;
 }
+
+/** Managed getter adapter; ordinary method chaining cannot wrap native isDead. */
+export function chainGetter(object,key,path,adapt){
+ let owner=object,descriptor;
+ while(owner&&!(descriptor=Object.getOwnPropertyDescriptor(owner,key)))owner=Object.getPrototypeOf(owner);
+ if(typeof descriptor?.get!=='function')return false;
+ if(globalThis.libWrapper?.register)globalThis.libWrapper.register(ID,path,function(wrapped){return adapt(wrapped).call(this);},'WRAPPER');
+ else{const original=descriptor.get;Object.defineProperty(object,key,{...descriptor,get:adapt(original)});}
+ return true;
+}

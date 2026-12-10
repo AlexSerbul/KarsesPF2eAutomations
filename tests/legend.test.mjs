@@ -1,0 +1,228 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {MODULE_ID as ID} from '../scripts/settings.mjs';
+import {LEGEND_FEATS,makeLegendEffect,EFFECT_UUID,legendCompendiumItems,grounded,legendCondition,conditionValue,counteractResult,runtimeEffect} from '../scripts/legend-policy.mjs';
+import {setEternalChoice,legendDailies,assignBodyguard,bodyguardChargeEffects,bodyguardAllies,nativeDailiesAPI,installLegendDailies} from '../scripts/legend-dailies.mjs';
+import {wrapLegendCheck,reduceCreatedCondition,reduceUpdatedCondition,tagEternalGrantSource,preventProne,prepareGroundContact,adaptImmovable} from '../scripts/legend-protection.mjs';
+import {reduceMemoryCondition,wrapOblivionDeath,wrapIgnoreTerrain} from '../scripts/legend.mjs';
+import {OblivionService,prepareOblivionHP,oblivionState,oblivionStrikeDamage,wrapOblivionDamage} from '../scripts/oblivion.mjs';
+import {activateEyes,activateUnstoppable,applyLegendEffect,nativeFreeAction} from '../scripts/legend-actions.mjs';
+import {counteractStatistic,receiveGrant,verifiedTruesight,resolveEyesCounteract} from '../scripts/eyes-eternity.mjs';
+import {actionMacroDocuments,actionDragData} from '../scripts/action-shortcuts.mjs';
+const get=(o,p)=>p.split('.').reduce((v,k)=>v?.[k],o);
+function set(o,p,value){const keys=p.split('.');let at=o;for(const key of keys.slice(0,-1))at=at[key]??={};at[keys.at(-1)]=value;}
+function fixture(){
+ let number=0;const docs=new Map(),cards=[],messages=new Map(),notices=[];
+ function document(data,actor){
+  const d=structuredClone(data);d.id=d._id??'item'+(++number);d.uuid=(actor?.uuid??'Item')+'.Item.'+d.id;d.actor=actor;d._stats??={};
+  d.getFlag=(id,key)=>d.flags?.[id]?.[key];d.setFlag=async(id,key,v)=>set(d,'flags.'+id+'.'+key,structuredClone(v));
+  d.updateSource=patch=>{for(const [k,v]of Object.entries(patch))set(d,k,structuredClone(v));};
+  d.update=async patch=>{d.updateSource(patch);return d;};d.toObject=()=>{const {actor,...raw}=d;return JSON.parse(JSON.stringify(raw));};d.isOfType=(...types)=>types.includes(d.type);
+  Object.defineProperty(d,'slug',{get:()=>d.system?.slug});Object.defineProperty(d,'value',{get:()=>d.system?.value?.value});
+  docs.set(d.uuid,d);return d;
+ }
+ function actor(id,features=[]){
+  const a={uuid:'Actor.'+id,id,name:id,flags:{},level:20,isOwner:true,statuses:new Set(),rollOptions:{all:{}},items:new Map(),itemTypes:{effect:[],condition:[],feat:[]},system:{details:{alliance:'party'},attributes:{hp:{value:30,max:100}},resources:{mythicPoints:{value:2,max:3}}},prototypeToken:{texture:{src:'token-'+id+'.webp'}}};
+  a.getFlag=(id,key)=>a.flags[id]?.[key];a.setFlag=async(id,key,v)=>set(a,'flags.'+id+'.'+key,structuredClone(v));
+  a.update=async patch=>{for(const[k,v]of Object.entries(patch))set(a,k,structuredClone(v));return a;};
+  a.createEmbeddedDocuments=async(_type,data)=>data.map(raw=>{const d=document(raw,a);a.items.set(d.id,d);a.itemTypes[d.type].push(d);return d;});
+  a.deleteEmbeddedDocuments=async(_type,ids)=>{for(const id of ids){const d=a.items.get(id);if(d){a.items.delete(id);a.itemTypes[d.type].splice(a.itemTypes[d.type].indexOf(d),1);}}};
+  a.getCondition=slug=>a.itemTypes.condition.find(c=>c.slug===slug);a.hasCondition=slug=>!!a.getCondition(slug);
+  a.increaseCondition=async(slug,{value=1}={})=>{const old=a.getCondition(slug);return old?old.update({'system.value.value':value}):(await a.createEmbeddedDocuments('Item',[{type:'condition',system:{slug,value:{value}}}]))[0];};
+  a.testUserPermission=(user,level)=>user.isGM||user.id==='owner'&&a.isOwner;
+  a.isAllyOf=b=>a.system.details.alliance===b.system.details.alliance;
+  a.isEnemyOf=b=>a.system.details.alliance!==b.system.details.alliance;
+  a.applyDamage=async({damage})=>a.update({'system.attributes.hp.value':Math.max(0,Math.min(a.hitPoints.max,a.hitPoints.value-damage))});
+  Object.defineProperty(a,'hitPoints',{get:()=>a.system.attributes.hp});
+  a.itemTypes.feat=features.map(slug=>document({type:'feat',_id:LEGEND_FEATS[slug],system:{slug},toMessage:null},a));
+  for(const feat of a.itemTypes.feat)feat.toMessage=async()=>cards.push(feat.slug);
+  a.getActiveTokens=()=>[a.token];docs.set(a.uuid,a);return a;
+ }
+ const a=actor('a',Object.keys(LEGEND_FEATS)),b=actor('b'),c=actor('c');
+ const scene={id:'scene',uuid:'Scene.scene',tokens:[]};
+ for(const who of [a,b,c]){who.token={uuid:scene.uuid+'.Token.'+who.id,id:who.id,actor:who,parent:scene,texture:{src:'scene-'+who.id+'.webp'},object:{controlled:who===a,distanceTo:()=>10}};docs.set(who.token.uuid,who.token);scene.tokens.push(who.token);}
+ const gm={id:'gm',isGM:true,active:true},owner={id:'owner',isGM:false,active:true},users=[gm,owner];users.activeGM=gm;users.get=id=>users.find(u=>u.id===id);
+ globalThis.game={user:gm,users,actors:[a,b,c],messages,time:{worldTime:50},combat:{started:true,combatant:{initiative:20}},pf2e:{settings:{variants:{pwol:{enabled:false}}},actions:new Map()},modules:new Map([[ID,{api:{}}]])};
+ class NativeAction{constructor(data){Object.assign(this,data);}async use(options){cards.push({cost:this.cost,slug:this.slug,actors:options.actors.map(a=>a.uuid)});}}
+ game.pf2e.actions.set('step',new NativeAction({cost:1,name:'Step',description:'Step',slug:'step'}));game.pf2e.actions.set('stride',new NativeAction({cost:1,name:'Stride',description:'Stride',slug:'stride'}));
+ globalThis.canvas={ready:true,scene,tokens:{controlled:[{document:a.token}]},perception:{update(){}}};
+ globalThis.fromUuid=async uuid=>docs.get(uuid)??Object.keys({eternal:1,eyes:1,stance:1,cooldown:1,oblivion:1}).map(makeLegendEffect).find(t=>t._stats.compendiumSource===uuid);
+ globalThis.foundry={utils:{randomID:()=>('random'+(++number))},applications:{api:{DialogV2:{confirm:async()=>true,wait:async()=>true}}}};
+ globalThis.ui={notifications:{info:m=>notices.push(m),warn:m=>notices.push(m)}};
+ globalThis.ChatMessage={getSpeaker:({actor})=>({actor:actor.id}),create:async data=>{const m={...data,id:'msg'+(++number),author:gm,getFlag:(id,key)=>m.flags?.[id]?.[key],setFlag:async(id,key,value)=>set(m,'flags.'+id+'.'+key,structuredClone(value)),update:async patch=>Object.assign(m,patch)};messages.set(m.id,m);return m;}};
+ globalThis.Roll=class {constructor(formula){this.formula=formula;this.total=48;}async evaluate(){return this;}async toMessage(data){cards.push({formula:this.formula,...data});}};
+ return {a,b,c,docs,cards,messages,document,notices,gm};
+}
+test('new compendium effects have stable IDs, native immunity/proficiency rules and bounded durations',()=>{
+ const docs=legendCompendiumItems();assert.equal(docs.length,5);assert.ok(docs.every(d=>d._id.length===16));
+ assert.equal(makeLegendEffect('oblivion').system.rules[0].type,'all-damage');
+ assert.equal(makeLegendEffect('cooldown').system.duration.value,10);assert.equal(makeLegendEffect('cooldown').system.duration.unit,'minutes');
+ assert.equal(makeLegendEffect('eyes').system.rules.find(r=>r.key==='Sense').range,60);
+});
+test('Eternal Legend daily refresh reuses one effect; changing the choice does not extend the day',async()=>{
+ const {a}=fixture();await setEternalChoice(a,'clumsy',true);const effect=a.itemTypes.effect[0],id=effect.id;
+ game.time.worldTime=100;await setEternalChoice(a,'drained');assert.equal(legendCondition(a),'drained');assert.equal(effect.system.start.value,50);
+ await setEternalChoice(a,'enfeebled',true);assert.equal(effect.system.start.value,100);assert.equal(a.itemTypes.effect.length,1);assert.equal(effect.id,id);
+ await assert.rejects(setEternalChoice(a,'frightened'),/Choose/);
+});
+test('Eternal Legend reduces only newly gained chosen conditions, without reducing removals or unrelated conditions',async()=>{
+ const {a,document}=fixture();await setEternalChoice(a,'clumsy');
+ const c=document({type:'condition',system:{slug:'clumsy',value:{value:2}}},a);reduceCreatedCondition(c);assert.equal(c.value,1);
+ const one=document({type:'condition',system:{slug:'clumsy',value:{value:1}}},a);assert.equal(reduceCreatedCondition(one),false);
+ const other=document({type:'condition',system:{slug:'enfeebled',value:{value:3}}},a);reduceCreatedCondition(other);assert.equal(other.value,3);
+ const up={'system.value.value':4};reduceUpdatedCondition(c,up);assert.equal(up['system.value.value'],3);
+ const down={'system.value.value':0};reduceUpdatedCondition(c,down);assert.equal(down['system.value.value'],0);
+});
+test('in-memory condition grants remember reduction at acquisition and do not regain a level when the daily choice changes',async()=>{
+ const {a,document}=fixture();await setEternalChoice(a,'clumsy');
+ const parent=document({type:'effect',system:{rules:[{key:'GrantItem',inMemoryOnly:true,uuid:'Compendium.pf2e.conditionitems.Item.i3OJZU2nk64Df3xm'}]}},a);
+ tagEternalGrantSource(parent);assert.equal(parent.getFlag(ID,'eternalGrantedReduction').clumsy,true);
+ await setEternalChoice(a,'drained');const child=document({type:'condition',system:{slug:'clumsy',value:{value:1}}},a);child.inMemoryOnly=true;child.appliedBy=parent;child.active=true;
+ reduceMemoryCondition(child);assert.equal(child.value,0);assert.equal(child.active,false);
+ const dynamic=document({type:'effect',system:{rules:[{key:'GrantItem',inMemoryOnly:true,predicate:['later'],uuid:'Compendium.pf2e.conditionitems.Item.4D2KBtexWXa6oUMR'}]}},a);
+ tagEternalGrantSource(dynamic);assert.equal(dynamic.getFlag(ID,'eternalGrantedReduction'),undefined,'unknown delayed grants are not guessed');
+});
+test('selected-condition saves get the native success-to-critical-success adjustment without altering unrelated saves',async()=>{
+ const {a,document}=fixture();await setEternalChoice(a,'drained');
+ const item=document({type:'spell',system:{description:{value:'@UUID[Compendium.pf2e.conditionitems.Item.Drained]'}}});
+ const wrapped=wrapLegendCheck((_check,c)=>c),context={type:'saving-throw',actor:a,origin:{item},options:[],dosAdjustments:[{adjustments:{criticalFailure:{amount:1,label:'native'}}}]};
+ const next=wrapped({},context);assert.equal(next.dosAdjustments.at(-1).adjustments.success.amount,'criticalSuccess');assert.equal(next.dosAdjustments.length,2);assert.equal(context.dosAdjustments.length,1);
+ assert.equal(wrapped({}, {...context,origin:{item:{system:{description:{value:'Clumsy'}}}}}).dosAdjustments.length,1);
+});
+test('Immovable Object protects only while grounded and respects the stance toggle, flight and hover',async()=>{
+ const {a}=fixture();await applyLegendEffect(a,'stance',{source:a.token});
+ assert.equal(grounded(a,a.token),true);prepareGroundContact(a);assert.equal(a.rollOptions.all['kpa:immovable-ground-contact'],true);
+ a.token.statuses=new Set(['flying']);assert.equal(grounded(a,a.token),false);a.token.statuses.clear();
+ a.token.movementAction='hover';assert.equal(grounded(a,a.token),false);delete a.token.movementAction;
+ a.itemTypes.effect[0].system.rules[0].value=false;assert.equal(grounded(a,a.token),false);
+});
+for(const action of ['shove','reposition','trip'])test('Immovable Object turns successful '+action+' into native Failure while preserving critical failure',async()=>{
+ const {a,b}=fixture();await applyLegendEffect(b,'stance',{source:b.token});
+ const c=wrapLegendCheck((_check,c)=>c)({}, {type:'skill-check',actor:a,target:{actor:b,token:b.token},options:['action:'+action],dc:{value:30}});
+ assert.equal(c.dosAdjustments[0].adjustments.success.amount,'failure');assert.equal(c.dosAdjustments[0].adjustments.criticalSuccess.amount,'failure');assert.equal(c.dosAdjustments[0].adjustments.criticalFailure,undefined);
+ b.token.statuses=new Set(['flying']);assert.equal(wrapLegendCheck((_check,c)=>c)({}, {...c,dosAdjustments:[]}).dosAdjustments.length,0);
+});
+test('native stance effects are extended once, preserving unrelated rules, and prevented Prone offers one Step',async()=>{
+ const {a,document}=fixture();const stance=document({type:'effect',_stats:{compendiumSource:'Compendium.pf2e.feat-effects.Item.sgRIIdKNXbBAv4dk'},system:{rules:[{key:'Note',text:'custom'}]}},a);
+ adaptImmovable(stance);const count=stance.system.rules.length;adaptImmovable(stance);assert.equal(stance.system.rules.length,count);assert.equal(stance.system.rules[0].text,'custom');
+ a.itemTypes.effect.push(stance);const prone=document({type:'condition',system:{slug:'prone'}},a),steps=[];
+ assert.equal(preventProne(prone,{},(...args)=>steps.push(args)),false);assert.equal(steps.length,1);
+ a.token.statuses=new Set(['flying']);assert.equal(preventProne(prone,{},()=>assert.fail()),undefined);
+});
+test('free Step/Stride use a native action instance with free cost and never mutate the registered actions',async()=>{
+ const {a,cards}=fixture();await nativeFreeAction('step',a);await nativeFreeAction('stride',a);
+ assert.deepEqual(cards.map(c=>c.cost),['free','free']);assert.equal(game.pf2e.actions.get('step').cost,1);
+});
+test('Bodyguard dailies reuse the native effect and replace only this guardian’s charge',async()=>{
+ const {a,b,c,docs}=fixture();const template={type:'effect',_stats:{compendiumSource:'Compendium.pf2e.feat-effects.Item.6QFg5v5iW4I3rcAm'},system:{duration:{value:1,unit:'days'},rules:[{key:'EphemeralEffect',affects:'origin',selectors:['attack-roll']}]}};
+ docs.set('Compendium.pf2e.feat-effects.Item.6QFg5v5iW4I3rcAm',template);
+ await assignBodyguard({actor:a.uuid,charge:b.uuid},game.user);assert.equal(bodyguardChargeEffects(b,a.uuid).length,1);
+ const effect=bodyguardChargeEffects(b,a.uuid)[0];assert.equal(effect.system.context.origin.actor,a.uuid);assert.equal(effect.system.rules[0].key,'EphemeralEffect');
+ await assignBodyguard({actor:a.uuid,charge:b.uuid},game.user);assert.equal(bodyguardChargeEffects(b,a.uuid).length,1);
+ await assignBodyguard({actor:a.uuid,charge:c.uuid},game.user);assert.equal(bodyguardChargeEffects(b,a.uuid).length,0);assert.equal(bodyguardChargeEffects(c,a.uuid).length,1);
+ await assert.rejects(assignBodyguard({actor:a.uuid,charge:a.uuid},game.user),/valid ally/);
+});
+test('daily adapter uses the public two-routine Dailies schema and distinct ally selections',()=>{
+ const {a,b}=fixture();const d=legendDailies(()=>{});assert.equal(d.length,2);assert.ok(d.every(x=>x.key.startsWith(ID+'.')&&typeof x.rows==='function'&&typeof x.process==='function'));
+ assert.ok(bodyguardAllies(a).includes(b));assert.ok(d[0].rows(a)[0].options.every(o=>o.value!==a.uuid));
+ assert.deepEqual(d[1].rows()[0].options.map(o=>o.value),['clumsy','drained','enfeebled']);
+});
+test('Eyes activation spends one Mythic Point once, uses native mythic Perception and creates the GM counteract card',async()=>{
+ const {a,messages}=fixture();await activateEyes(a,a.token);await activateEyes(a,a.token);
+ assert.equal(a.system.resources.mythicPoints.value,1);assert.equal(a.itemTypes.effect.length,1);
+ assert.equal(a.itemTypes.effect[0].system.rules.find(r=>r.type==='proficiency').value,30);
+ assert.ok([...messages.values()].some(m=>m.getFlag(ID,'eyesActor')===a.uuid));
+ const data=runtimeEffect(makeLegendEffect('eyes'),a);game.pf2e.settings.variants.pwol.enabled=true;
+ assert.equal(runtimeEffect(makeLegendEffect('eyes'),a).system.rules.find(r=>r.type==='proficiency').value,10);assert.equal(data.system.duration.value,1);
+});
+test('Eyes activation does not spend a point when its compendium effect is unavailable',async()=>{
+ const {a}=fixture();const original=fromUuid;globalThis.fromUuid=async uuid=>uuid===EFFECT_UUID('eyes')?null:original(uuid);
+ await assert.rejects(activateEyes(a,a.token),/unavailable/);assert.equal(a.system.resources.mythicPoints.value,2);
+});
+test('counteract uses native spellcasting when available, otherwise the best relevant prepared tradition skill',()=>{
+ const {a}=fixture();const stat=(label,mod)=>({label,mod,check:{mod,roll(){}},clone(data){return {...this,cloned:data};}});
+ const skills={arcana:stat('Arcana',25),religion:stat('Religion',29),occultism:stat('Occultism',31),nature:stat('Nature',28)};a.getStatistic=s=>skills[s];
+ assert.equal(counteractStatistic(a,['arcane','divine']).label,'Religion');assert.equal(counteractStatistic(a,['arcane','divine','occult','primal']).label,'Occultism');
+ assert.deepEqual(counteractStatistic(a,['primal']).cloned.domains,['counteract-check']);
+ a.spellcasting={contents:[{tradition:'arcane',counteraction:stat('Native counteract',20)}]};assert.equal(counteractStatistic(a,['arcane','occult']).label,'Native counteract');
+});
+test('counteract rank limits follow all four native degrees',()=>{
+ assert.equal(counteractResult(3,5,8),true);assert.equal(counteractResult(3,5,9),false);
+ assert.equal(counteractResult(2,5,6),true);assert.equal(counteractResult(2,5,7),false);
+ assert.equal(counteractResult(1,5,4),true);assert.equal(counteractResult(1,5,5),false);assert.equal(counteractResult(0,10,1),false);
+});
+test('verified Truesight grants require GM authorship and the current unexpired effect/source revision',async()=>{
+ const {a,b,document}=fixture();await applyLegendEffect(a,'eyes',{source:a.token});
+ const invisible=document({type:'effect',system:{slug:'kwm-invisibility'},_stats:{modifiedTime:20}},b);b.itemTypes.effect.push(invisible);
+ const data={actor:a.uuid,eye:a.itemTypes.effect[0].uuid,effect:invisible.uuid,stamp:20,success:true};
+ receiveGrant({author:{isGM:false},whisper:['gm'],getFlag:()=>data},{refresh:false});assert.equal(verifiedTruesight(a.token,b.token),false);
+ receiveGrant({author:game.user,whisper:['gm'],getFlag:()=>data},{refresh:false});assert.equal(verifiedTruesight(a.token,b.token),true);
+ invisible._stats.modifiedTime++;assert.equal(verifiedTruesight(a.token,b.token),false);invisible._stats.modifiedTime--;
+ receiveGrant({author:game.user,whisper:['gm'],getFlag:()=>({...data,success:false})},{refresh:false});assert.equal(verifiedTruesight(a.token,b.token),false);
+});
+test('Unstoppable Force dismisses the stance once, posts a native free Stride and eruption, and installs a token-image cooldown',async()=>{
+ const {a,cards}=fixture();await applyLegendEffect(a,'stance',{source:a.token});await activateUnstoppable(a,a.token);
+ assert.equal(a.itemTypes.effect.some(e=>e.getFlag(ID,'legendEffect')==='stance'),false);
+ const cd=a.itemTypes.effect.find(e=>e.getFlag(ID,'legendEffect')==='cooldown');assert.equal(cd.system.duration.value,10);assert.equal(cd.img,a.token.texture.src);
+ assert.ok(cards.some(c=>c.slug==='stride'&&c.cost==='free'));assert.ok(cards.includes('unstoppable-force'));
+ await applyLegendEffect(a,'stance',{source:a.token});await assert.rejects(activateUnstoppable(a,a.token),/cooldown/);
+});
+test('Unstoppable Force cancelled before Dismiss spends nothing; after Dismiss it retains its cooldown',async()=>{
+ const {a,cards}=fixture();await applyLegendEffect(a,'stance',{source:a.token});foundry.applications.api.DialogV2.confirm=async()=>false;
+ await activateUnstoppable(a,a.token);assert.equal(a.itemTypes.effect.length,1);
+ foundry.applications.api.DialogV2.confirm=async()=>true;foundry.applications.api.DialogV2.wait=async()=>null;
+ await activateUnstoppable(a,a.token);assert.equal(a.itemTypes.effect[0].getFlag(ID,'legendEffect'),'cooldown');assert.ok(!cards.includes('unstoppable-force'));
+});
+test('terrain adapter removes only native terrain difficulty while Unstoppable Force and the stance are active',async()=>{
+ const {a}=fixture();const effects=[{name:'difficulty',difficulty:3},{name:'other',value:5},{name:'difficulty',difficulty:.5}];
+ const wrapped=wrapIgnoreTerrain(()=>effects);assert.equal(wrapped(a.token,{}),effects);
+ await applyLegendEffect(a,'stance',{source:a.token});assert.deepEqual(wrapped(a.token,{}),effects.slice(1));
+});
+test('Fight Through Oblivion begins only on an actual drop to zero, retains zero HP, and blocks ordinary healing',()=>{
+ const {a}=fixture();const change={'system.attributes.hp.value':0};prepareOblivionHP(a,change);
+ assert.equal(change.flags[ID].oblivion.active,true);assert.equal(change['system.attributes.hp.value'],0);
+ a.flags[ID]={oblivion:change.flags[ID].oblivion};a.system.attributes.hp.value=0;
+ const healing={system:{attributes:{hp:{value:20}}}};prepareOblivionHP(a,healing);assert.equal(healing.system.attributes.hp.value,0);
+ const undo={'system.attributes.hp.value':30};prepareOblivionHP(a,undo,{damageUndo:true});assert.equal(undo['system.attributes.hp.value'],30);
+ const dead=wrapOblivionDeath(()=>true);assert.equal(dead.call(a),false);a.statuses.add('dead');assert.equal(dead.call(a),true);
+});
+test('Fight Through Oblivion advances Wounded only at distinct turn ends, then clears Wounded and applies Unconscious/Dying at four',async()=>{
+ const {a}=fixture(),service=new OblivionService();a.system.attributes.hp.value=0;await a.setFlag(ID,'oblivion',{active:true,generation:'one',wounded:0});
+ await service.synchronize(a);assert.equal(a.itemTypes.effect[0].getFlag(ID,'legendEffect'),'oblivion');
+ await service.endTurn(a,'r1');await service.endTurn(a,'r1');assert.equal(conditionValue(a,'wounded'),1);
+ await service.endTurn(a,'r2');await service.endTurn(a,'r3');assert.equal(conditionValue(a,'wounded'),3);
+ await service.endTurn(a,'r4');assert.equal(oblivionState(a).active,false);assert.equal(a.hasCondition('wounded'),false);assert.ok(a.hasCondition('unconscious'));assert.equal(conditionValue(a,'dying'),1);
+});
+test('Fight Through Oblivion healing requires applied foe Strike damage, not a hit roll, fully resisted damage or friendly damage',async()=>{
+ const {a,b,docs,cards}=fixture(),service=new OblivionService();a.system.attributes.hp.value=0;b.system.details.alliance='opposition';
+ await a.setFlag(ID,'oblivion',{active:true,generation:'one'});await service.synchronize(a);
+ const item={uuid:'Actor.a.Item.weapon',isOfType:(...types)=>types.includes('weapon')};docs.set(item.uuid,item);
+ const message=await ChatMessage.create({flags:{pf2e:{appliedDamage:{uuid:b.uuid,isHealing:false,updates:[{path:'system.attributes.hp.value',value:5}]},origin:{actor:a.uuid,uuid:item.uuid},context:{type:'damage-taken',options:['action:strike']}}}});
+ assert.equal(oblivionStrikeDamage(message),true);assert.equal(oblivionStrikeDamage({flags:{pf2e:{...message.flags.pf2e,appliedDamage:{...message.flags.pf2e.appliedDamage,updates:[]}}}}),false);
+ await service.damage(message);await service.damage(message);assert.equal(a.hitPoints.value,48);assert.equal(oblivionState(a).active,false);assert.equal(cards.filter(c=>c.formula==='4d8+30').length,1);
+});
+test('all five activated features share persistent HUD shortcut commands and check owned feats',async()=>{
+ const {a}=fixture(),macros=actionMacroDocuments();assert.equal(macros.length,9);
+ const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor,calls=[];
+ game.modules.get(ID).api.legend={useForActor:(...args)=>calls.push(args)};
+ for(const action of ['bodyguard','eternal-legend-dedication','immovable-object','eyes-that-see-eternity','unstoppable-force']){
+  const drag=actionDragData(action,a),macro=macros.find(m=>drag.fromSidebar.macroUUID.endsWith('.'+m._id));
+  assert.equal(macro._id.length,16);await new AsyncFunction('actor','game','ui',macro.command)(a,game,ui);
+ }
+ assert.equal(calls.length,5);assert.ok(calls.every(c=>c[1]===a));
+});
+
+test('daily integration uses the documented game.dailies API and registers only when ready',()=>{
+ fixture();const previous=globalThis.Hooks;let ready,calls=0;
+ game.dailies={api:{registerCustomDailies(rows){calls++;assert.equal(rows.length,2);}}};
+ globalThis.Hooks={once:(name,fn)=>{assert.equal(name,'ready');ready=fn;}};
+ try{assert.equal(nativeDailiesAPI(),game.dailies.api);installLegendDailies(async()=>{});assert.equal(calls,0);ready();ready();assert.equal(calls,1);}finally{globalThis.Hooks=previous;}
+});
+test('Truesight counteract resolves once and a kept failed reroll revokes its prior perception grant',async()=>{
+ const {a,b,messages}=fixture();const eyes=await applyLegendEffect(a,'eyes');
+ const store=await ChatMessage.create({flags:{[ID]:{eyesTransaction:{actor:a.uuid,eye:eyes.uuid,effect:b.uuid+'.Item.magic',stamp:1,rank:10,targetRank:10,dc:35}}}});
+ const make=async(id,degree)=>{const m=await ChatMessage.create({flags:{pf2e:{context:{options:['kpa:eyes-counteract:'+store.id],dc:{value:35},outcome:degree===2?'success':'criticalFailure'}}}});m.rolls=[{degreeOfSuccess:degree,toJSON:()=>({degree})}];return m;};
+ const first=await make('first',2);await resolveEyesCounteract(first);await resolveEyesCounteract(first);
+ let grants=[...messages.values()].filter(m=>m.getFlag(ID,'truesightGrant'));assert.equal(grants.length,1);assert.equal(grants[0].getFlag(ID,'truesightGrant').success,true);
+ const reroll=await make('reroll',0);await resolveEyesCounteract(reroll);grants=[...messages.values()].filter(m=>m.getFlag(ID,'truesightGrant'));assert.equal(grants.length,2);assert.equal(grants[1].getFlag(ID,'truesightGrant').success,false);
+});

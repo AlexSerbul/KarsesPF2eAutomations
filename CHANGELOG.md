@@ -1,3 +1,9 @@
+## 1.2.0 — 2026-12-10
+
+- Add Bodyguard and Eternal Legend daily choices, Immovable Object protections, Eyes That See Eternity, Unstoppable Force activation/cooldown and Fight Through Oblivion. See LEGEND.md for rules and table choices.
+- Reuse native effects, roll prompts and degree adjustments; serialize shared activations on the GM. Truesight counteract prompts use native spellcasting or the approved tradition-skill fallback, and reconcile kept rerolls.
+- Validation: 140 automated tests, syntax checks and compiled-compendium round trips; no live Foundry claim.
+
 ## 1.1.8 — 2026-12-06
 
 - Add Falcon Swoop to the feat-gated PF2e HUD action list with a draggable quick-access shortcut, distinct icon and a persistent native compendium effect. Its feat chat card also offers Ready Falcon Swoop.

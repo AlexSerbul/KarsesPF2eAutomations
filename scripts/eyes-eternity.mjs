@@ -1,0 +1,98 @@
+import {integration,nativeSense} from './bridge.mjs';
+import {MODULE_ID as ID} from './settings.mjs';
+import {effectFor,counteractResult,featFor} from './legend-policy.mjs';
+import {escapeHTML as escape} from './ui.mjs';
+export const TRADITION_SKILLS={arcane:'arcana',divine:'religion',occult:'occultism',primal:'nature'};
+export function counteractStatistic(actor,traditions){
+ const entries=Array.from(actor.spellcasting?.contents??actor.itemTypes?.spellcastingEntry??[]);
+ const native=entries.filter(e=>!e.tradition||traditions.includes(e.tradition)).map(e=>e.counteraction).filter(s=>s?.check?.roll);
+ if(native.length)return native.sort((a,b)=>(b.check.mod??b.mod)-(a.check.mod??a.mod))[0];
+ const skills=[...new Set(traditions.map(t=>TRADITION_SKILLS[t]).filter(Boolean))].map(s=>actor.getStatistic(s)).filter(s=>s?.check?.roll);
+ if(!skills.length)return null;
+ const best=skills.sort((a,b)=>(b.check.mod??b.mod)-(a.check.mod??a.mod))[0];
+ return best.clone?.({domains:['counteract-check'],check:{type:'counteract-check'}})??best;
+}
+const grants=new Map();
+let queue=Promise.resolve();
+export function invisibleSources(actor){
+ const effects=(actor.itemTypes?.effect??[]).filter(e=>!e.isExpired&&!e.system?.expired&&(/invisib|disappear/.test(e.slug??e.system?.slug??'')||e.getFlag?.(ID,'invisibilitySpell')||e.getFlag?.('multi-point-token-vision','invisibilitySpell')));
+ const ids=new Set(effects.map(e=>e.id));
+ return [...effects,...(actor.itemTypes?.condition??[]).filter(c=>c.slug==='invisible'&&!ids.has(c.flags?.pf2e?.grantedBy?.id??c.system?.references?.parent?.id))];
+}
+const stamp=item=>item._stats?.modifiedTime??item._source?._stats?.modifiedTime??0;
+export function verifiedTruesight(observer,subject){
+ const effect=effectFor(observer?.actor,'eyes');if(!effect)return false;
+ const sources=invisibleSources(subject.actor);if(!sources.length)return false;
+ return sources.every(source=>{const grant=grants.get(observer.actor.uuid+'|'+source.uuid);return grant?.eye===effect.uuid&&grant.stamp===stamp(source);});
+}
+export function receiveGrant(message,{refresh=true}={}){
+ const data=message.getFlag?.(ID,'truesightGrant');
+ if(!data||!message.author?.isGM||!message.whisper?.length)return;
+ if(data.success===false)grants.delete(data.actor+'|'+data.effect);else grants.set(data.actor+'|'+data.effect,data);
+ if(grants.size>2000)grants.delete(grants.keys().next().value);
+ if(refresh){refreshTruesightView(data).catch(e=>console.warn(e));if(game.user.isGM&&game.users.activeGM?.id===game.user.id)Promise.resolve(integration()?.sensoryResultsChanged?.()).catch(e=>console.warn(e));canvas.perception?.update?.({refreshVision:true});}
+}
+async function refreshTruesightView(data){
+ const bridge=integration();if(!bridge?.truesightReach||!canvas.ready)return;
+ const actor=await fromUuid(data.actor),effect=data.effect?await fromUuid(data.effect):null,eyes=effectFor(actor,'eyes');
+ if(!eyes||!effect?.actor)return;
+ const source=await fromUuid(eyes.system.context?.origin?.token);
+ if(source?.parent?.id!==canvas.scene?.id)return;
+ for(const target of canvas.scene.tokens)if(target.actor?.uuid===effect.actor.uuid)bridge.truesightReach(source,target);
+ canvas.perception?.update?.({refreshVision:true});
+}
+export async function eyesCounteract(message){
+ if(!game.user.isGM)throw Error('The GM rolls Truesight counteract checks.');
+ const actor=await fromUuid(message.getFlag(ID,'eyesActor')),eyes=effectFor(actor,'eyes');if(!eyes)throw Error('Eyes That See Eternity has expired.');
+ const spell=await fromUuid('Compendium.pf2e.spells-srd.Item.uqlxMQQeSGWEVjki');
+ const traditions=spell?.system?.traits?.traditions??Object.keys(TRADITION_SKILLS),statistic=counteractStatistic(actor,traditions);
+ if(!statistic)throw Error('No appropriate native counteract statistic or tradition skill is available.');
+ const targets=Array.from(canvas.scene?.tokens??[]).filter(t=>t.actor&&t.actor.uuid!==actor.uuid);
+ const choices=[{value:'',label:'Other magic (roll only)'},...targets.flatMap(t=>(t.actor.itemTypes?.effect??[]).concat(t.actor.itemTypes?.condition??[]).filter(e=>!e.isExpired&&(['illusion','morph','polymorph'].some(trait=>e.system?.traits?.value?.includes(trait))||invisibleSources(t.actor).some(i=>i.uuid===e.uuid))).map(e=>({value:e.uuid,label:t.name+' — '+e.name})))];
+ const selection=await foundry.applications.api.DialogV2.wait({window:{title:'Truesight — counteract'},rejectClose:false,
+ content:'<p>'+escape(statistic.label)+'; counteract rank '+Math.ceil(actor.level/2)+'. Reveals appearance only.</p><label>Effect <select name="effect">'+choices.map(e=>'<option value="'+escape(e.value)+'">'+escape(e.label)+'</option>').join('')+'</select></label><label><input name="confirm" type="checkbox">This magic is in view within 60 feet (required for other magic or unavailable sight data).</label><label>Effect DC <input name="dc" type="number" required min="0"></label><label>Effect counteract rank <input name="rank" type="number" required min="0"></label>',
+ buttons:[{action:'roll',label:'Prompt counteract roll',callback:(_e,_b,d)=>({effect:d.element.querySelector('[name=effect]').value,confirm:d.element.querySelector('[name=confirm]').checked,dc:d.element.querySelector('[name=dc]').value===''?NaN:Number(d.element.querySelector('[name=dc]').value),rank:d.element.querySelector('[name=rank]').value===''?NaN:Number(d.element.querySelector('[name=rank]').value)})}]});
+ if(!selection)return;
+ if(!Number.isFinite(selection.dc)||selection.dc<=0||!Number.isInteger(selection.rank)||selection.rank<0)throw Error('Enter a valid DC and counteract rank.');
+ const targetEffect=selection.effect?await fromUuid(selection.effect):null;
+ if(selection.effect&&(!targetEffect?.actor||!choices.some(c=>c.value===targetEffect.uuid)))throw Error('Invalid target effect.');
+ const source=await fromUuid(eyes.system.context?.origin?.token);
+ const contacts=targets.filter(t=>t.actor.uuid===targetEffect?.actor?.uuid&&Number.isFinite(source?.object?.distanceTo?.(t.object))&&source.object.distanceTo(t.object)<=60);
+ const bridge=integration();
+ if(targetEffect&&source&&bridge?.truesightReach){if(!contacts.some(t=>bridge.truesightReach(source,t)===true))throw Error('This effect is not in sight within 60 feet.');}
+ else if(targetEffect&&contacts.length&&contacts.some(t=>nativeSense(source,t))){}
+ else if(!selection.confirm)throw Error('Confirm visible magic within 60 feet before rolling.');
+ const rank=Math.ceil(actor.level/2);
+ const store=await ChatMessage.create({content:'Truesight counteract record',whisper:game.users.filter(u=>u.isGM).map(u=>u.id),flags:{[ID]:{eyesTransaction:{actor:actor.uuid,eye:eyes.uuid,effect:targetEffect?.uuid??null,stamp:targetEffect?stamp(targetEffect):0,rank,targetRank:selection.rank,dc:selection.dc}}}});
+ return statistic.check.roll({item:featFor(actor,'eyes-that-see-eternity'),target:targetEffect?.actor,title:'Eyes That See Eternity — counteract',dc:{value:selection.dc,visible:false},skipDialog:false,messageMode:'gm',rollMode:'gmroll',traits:['secret'],extraRollOptions:['action:eyes-that-see-eternity','counteract-check','secret','kpa:eyes-counteract:'+store.id]});
+
+}
+export async function resolveEyesCounteract(message){
+ const context=message.flags?.pf2e?.context,ref=context?.options?.find(o=>o.startsWith('kpa:eyes-counteract:'))?.slice('kpa:eyes-counteract:'.length);
+ if(!ref||!message.author?.isGM||context.dc?.value==null||!message.rolls?.[0])return;
+ const store=game.messages.get(ref),data=store?.getFlag(ID,'eyesTransaction');if(!data||context.dc.value!==data.dc)return;
+ const actor=await fromUuid(data.actor);if(effectFor(actor,'eyes')?.uuid!==data.eye)return;
+ const fingerprint=message.id+'|'+JSON.stringify(message.rolls[0].toJSON());if(data.fingerprint===fingerprint)return;
+ const degree=message.rolls[0].degreeOfSuccess??['criticalFailure','failure','success','criticalSuccess'].indexOf(context.outcome);
+ const success=counteractResult(degree,data.rank,data.targetRank);
+ await store.setFlag(ID,'eyesTransaction',{...data,success,fingerprint});
+ await message.setFlag(ID,'eyesCounteract',{...data,success});
+ const note='<p class="kpa-eyes-result">Truesight: '+(success?'see through this effect; the effect remains active.':'cannot see through this effect.')+'</p>';
+ await message.update({flavor:(message.flavor??'').replace(/<p class="kpa-eyes-result">[\s\S]*?<\/p>/g,'')+note});
+ if(data.effect&&(success||data.success===true)){
+  const owners=game.users.filter(u=>u.isGM||actor.testUserPermission(u,'OWNER')).map(u=>u.id);
+  await ChatMessage.create({content:'Truesight perception updated.',whisper:owners,flags:{[ID]:{truesightGrant:{actor:data.actor,eye:data.eye,effect:data.effect,stamp:data.stamp,success}}}});
+ }
+}
+export function installEyesCounteract(){
+ Hooks.on('createChatMessage',message=>{receiveGrant(message);if(game.user.isGM&&game.users.activeGM?.id===game.user.id)queue=queue.catch(()=>{}).then(()=>resolveEyesCounteract(message));});
+ Hooks.on('updateChatMessage',(message,change)=>{if(Object.hasOwn(change,'rolls')&&game.user.isGM&&game.users.activeGM?.id===game.user.id)queue=queue.catch(()=>{}).then(()=>resolveEyesCounteract(message));});
+ Hooks.once('ready',()=>{for(const m of game.messages.contents)receiveGrant(m,{refresh:false});});
+ Hooks.on('canvasReady',()=>{for(const data of grants.values())refreshTruesightView(data).catch(e=>console.warn(e));});
+ Hooks.on('renderChatMessageHTML',(message,html)=>{
+  const root=html?.[0]??html;if(message.getFlag(ID,'eyesTransaction')){if(root)root.hidden=true;return;}if(!root||!game.user.isGM||!message.getFlag(ID,'eyesActor')||root.querySelector('[data-kpa-counteract]'))return;
+  const button=document.createElement('button');button.type='button';button.dataset.kpaCounteract='';button.textContent='Counteract with Truesight';
+  button.addEventListener('click',()=>eyesCounteract(message).catch(e=>ui.notifications.warn(e.message)));root.querySelector('.message-content')?.append(button);
+ });
+ const module=game.modules.get(ID);module.api={...module.api,truesight:{confirmed:verifiedTruesight}};
+}
