@@ -40,6 +40,7 @@ export function validateArtRules(rules){
  const ids=new Set(),types=transitionTypes();
  return rules.map(rule=>{
   if(typeof rule.id!=='string'||!rule.id||ids.has(rule.id))throw Error('Each rule needs a unique identifier.');ids.add(rule.id);
+  if(rule.name!==undefined&&(typeof rule.name!=='string'||rule.name.length>120))throw Error('Rule names must be at most 120 characters.');
   if(!['condition','effect','hp'].includes(rule.trigger))throw Error('Choose a condition, spell effect or HP trigger.');
   if(typeof rule.image!=='string'||!rule.image.trim()||rule.image.length>4096||/^(javascript|data):/i.test(rule.image.trim()))throw Error('Choose a valid replacement image path.');
   if(rule.trigger==='condition'&&(typeof rule.condition!=='string'||!rule.condition))throw Error('Choose a condition.');
@@ -47,7 +48,7 @@ export function validateArtRules(rules){
   if(rule.trigger==='hp'&&(!['fixed','percent'].includes(rule.hpMode)||!Number.isFinite(rule.threshold)||rule.threshold<0||rule.hpMode==='percent'&&rule.threshold>100))throw Error('Enter a valid HP threshold (0–100 for percent).');
   for(const key of ['scale','offsetX','offsetY'])if(rule[key]!=null&&(!Number.isFinite(rule[key])||key==='scale'&&rule[key]<=0))throw Error('Use a positive scale and numeric offsets, or leave them blank.');
   if(!['instant','animated'].includes(rule.transition)||!types.includes(rule.animation)||!Number.isFinite(rule.duration)||rule.duration<0||rule.duration>30000)throw Error('Choose a supported transition and duration (0–30 seconds).');
-  return {id:rule.id,trigger:rule.trigger,condition:rule.condition??'',effect:rule.effect??'',effectLabel:String(rule.effectLabel??''),hpMode:rule.hpMode??'percent',threshold:rule.threshold??50,image:rule.image.trim(),scale:rule.scale??null,offsetX:rule.offsetX??null,offsetY:rule.offsetY??null,transition:rule.transition,animation:rule.animation,duration:rule.duration};
+  return {id:rule.id,...(rule.name?.trim()?{name:rule.name.trim()}:{}),trigger:rule.trigger,condition:rule.condition??'',effect:rule.effect??'',effectLabel:String(rule.effectLabel??''),hpMode:rule.hpMode??'percent',threshold:rule.threshold??50,image:rule.image.trim(),scale:rule.scale??null,offsetX:rule.offsetX??null,offsetY:rule.offsetY??null,transition:rule.transition,animation:rule.animation,duration:rule.duration};
  });
 }
 export async function saveArtRules(token,rules){

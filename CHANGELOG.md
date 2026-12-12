@@ -1,3 +1,9 @@
+## 1.3.6 — 2026-12-12
+
+- Compact each token artwork rule into its own collapsible panel, keeping the name and Up/Down/Delete controls visible. Existing rules start collapsed; newly added rules open for editing. Preserve expansion during reordering and image selection.
+- Rename rules by clicking their names. Enter/blur commits, Escape cancels, and names persist in the native token/prototype rule list without changing IDs, priority or triggers. Existing unnamed rules remain compatible.
+- Validation: 195 automated tests, syntax checks and compiled-compendium/package build; no live Foundry UI claim.
+
 ## 1.3.5 — 2026-12-12
 
 - Bodyguard’s Granted by link now opens the guardian actor’s sheet. Repair earlier compendium/owned-feat links on reload while preserving unrelated description links and custom artwork.

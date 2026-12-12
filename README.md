@@ -83,3 +83,5 @@ Bodyguard and Guiding Shot prefer installed PF2e effects, with stable native-rul
 Bodyguard and Eternal Legend retain artwork in the actor effect list but hide their token overlay icons. Existing generated effects are repaired on reload, including Bodyguard’s Granted by link to the guardian actor’s sheet. Fight Through Oblivion blocks damage/healing at native damage application rather than using the unsupported all-damage Immunity rule. Its scoped PF2e Workbench HP-hook adapter skips the ordinary knockout workflow only for the feat’s protected drop to zero; other actors, prior Dying and normal healing remain under Workbench.
 
 Advanced Token Image Settings now lives in a collapsed section inside the Appearance tab. Edit inline and save with Update Token; no extra tab or editor popup is added.
+
+Artwork rules now use compact collapsible panels. Rename a rule by clicking its name (Enter to commit, Escape to cancel); Up/Down/Delete remain visible while collapsed. Save names and edits with Update Token.

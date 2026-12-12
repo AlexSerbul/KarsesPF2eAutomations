@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {MODULE_ID as ID} from '../scripts/settings.mjs';
 import {ART_FLAG,mayConfigureArt,winningAppearance,validateArtRules,saveArtRules,ruleMatches} from '../scripts/token-art-rules.mjs';
 import {wrapArtPreparation,wrapArtUpdate,rememberDisplayedArt,guardArtEdit,installTokenArt} from '../scripts/token-art.mjs';
-import {readEditorRules,ruleEditorHTML,installTokenArtUI,mountTokenArtEditor} from '../scripts/token-art-ui.mjs';
+import {readEditorRules,ruleEditorHTML,installTokenArtUI,mountTokenArtEditor,artRuleName} from '../scripts/token-art-ui.mjs';
 const base={src:'normal.webp',scaleX:-.8,scaleY:1.2,anchorX:.5,anchorY:.4};
 const rule=(id,extra={})=>({id,trigger:'hp',hpMode:'percent',threshold:50,condition:'',effect:'',effectLabel:'',image:id+'.webp',scale:null,offsetX:null,offsetY:null,transition:'animated',animation:'fade',duration:600,...extra});
 function fixture(){
@@ -121,4 +121,20 @@ test('configured but unmatched rules preserve native Token Image transitions; ac
  const f=fixture();f.actor.system.attributes.hp.value=100;f.token.flags[ID][ART_FLAG]=[rule('hurt')];f.token.reset();rememberDisplayedArt(f.object);
  f.token.texture.src='native-polymorph.webp';const native={texture:{src:'native-polymorph.webp',animation:{duration:333}}},options={animate:true};f.object._onUpdate(native,options);assert.equal(f.calls[0].change,native);assert.equal(f.calls[0].options,options);
  f.actor.system.attributes.hp.value=20;f.token.reset();f.object._onUpdate({texture:{src:'hurt.webp',animation:{duration:999}}},{});assert.equal(f.calls[1].change.texture.animation,undefined);assert.equal(f.calls[1].options.animation.duration,600);
+});
+
+test('compact rule headers retain ordering controls outside the collapsed body and safely display optional names',()=>{
+ fixture();const html=ruleEditorHTML(rule('hurt',{name:'<Hurt>'}),0,{}),summary=html.match(/<summary>(.*?)<\/summary>/s)[1];assert.match(html,/^<details class="kpa-art-rule"/);assert.doesNotMatch(html.split('>')[0],/\bopen\b/);assert.ok(summary.includes('&lt;Hurt&gt;'));for(const action of ['up','down','delete'])assert.ok(summary.includes('data-art-action="'+action+'"'));assert.ok(!summary.includes('data-art-field="trigger"'));assert.ok(html.includes('class="kpa-art-body"'));assert.match(ruleEditorHTML(rule('new'),0,{}, {open:true}).split('>')[0],/\bopen\b/);assert.equal(artRuleName({},1),'Rule 2');
+});
+test('optional rule names survive validation and native save without changing priority or matching behavior',async()=>{
+ const f=fixture();const rules=[rule('first',{name:'  Injured  '}),rule('second')];const clean=validateArtRules(rules);assert.equal(clean[0].name,'Injured');assert.equal(clean[1].name,undefined);await saveArtRules(f.token,rules);assert.equal(f.token.patch['flags.'+ID+'.'+ART_FLAG][0].name,'Injured');assert.equal(winningAppearance(clean,f.actor,base).rule.id,'first');assert.throws(()=>validateArtRules([rule('bad',{name:'x'.repeat(121)})]));
+});
+test('clicking a rule name renames inline; Enter commits and Escape restores without submitting the token form',()=>{
+ const f=fixture();f.token.flags[ID][ART_FLAG]=[rule('hurt')];const listeners={},value={value:''},list={innerHTML:''};let prevented=0;
+ const row={dataset:{artRule:'hurt'},open:false,querySelectorAll:s=>s==='[data-art-field]'?[input,{dataset:{artField:'duration'},value:'.6'}]:[],querySelector:s=>s==='[data-art-field=trigger]'?{value:'hp'}:s==='[data-art-name-input]'?input:s==='[data-art-action=rename]'?button:null};
+ const button={dataset:{artAction:'rename'},hidden:false,closest:s=>s==='[data-art-rule]'?row:button,focus(){}};
+ const input={dataset:{artField:'name'},hidden:true,value:'',closest:()=>row,matches:s=>s==='[data-art-name-input]',focus(){},select(){}};
+ const root={querySelector:s=>s==='[data-art-value]'?value:list,querySelectorAll:()=>[row],addEventListener:(name,fn)=>listeners[name]=fn};mountTokenArtEditor(root,f.token);
+ const event=target=>({target,preventDefault(){prevented++;},stopPropagation(){}});listeners.click(event(button));assert.equal(input.hidden,false);assert.equal(button.hidden,true);input.value='Injured look';listeners.keydown({...event(input),key:'Enter'});assert.equal(JSON.parse(value.value)[0].name,'Injured look');assert.equal(button.textContent,'Injured look');assert.equal(input.hidden,true);assert.equal(row.open,false);
+ listeners.click(event(button));input.value='Discard this';listeners.keydown({...event(input),key:'Escape'});assert.equal(JSON.parse(value.value)[0].name,'Injured look');assert.equal(prevented,4);
 });
