@@ -1,3 +1,12 @@
+## 1.3.2 — 2026-12-12
+
+- Fix Fight Through Oblivion’s death getter to always chain through libWrapper, preventing automatic unregistration and interrupted actor preparation/NaN character sheets.
+- Replace Immovable Object’s free-Step popup with one public, actor-attributed chat reminder. Preserve deduplication and grounded Prone protection.
+- Bundle native Bodyguard/Guiding Shot compatibility effects in the module compendium; prefer installed PF2e content and preserve existing charges if creation fails.
+- Connect ordinary Falcon Swoop and Guiding Shot feat activation to their existing owner-side workflows; suppress concurrent duplicate activation and exclude reference previews. Remove Falcon Swoop’s extra chat button.
+- Read modern prepared fly Speed without deprecated getters. Falcon Swoop must clear the target’s full body height, including Huge creatures and configured height overrides.
+- Validation: automated regression suite, syntax checks and compiled-compendium package round trip; no live-world acceptance claim.
+
 ## 1.3.1 — 2026-12-12
 
 - Bodyguard now offers only eligible members of PF2e's native active party (The Party), excluding the guardian and synthetic copies of that same actor. World/scene allies outside the roster no longer appear. The GM revalidates party membership before assignment.

@@ -87,3 +87,6 @@ test('Falcon Swoop HUD drag and persistent shortcut call the same public action'
  await new AsyncFunction('actor','game','ui',macro.command)(f.actor,{modules:new Map([[ID,{api:{falconSwoop:{useForActor:a=>calls.push(a)}}}]])},ui);
  assert.deepEqual(calls,[f.actor]);
 });
+
+test('modern flight does not access the deprecated speed getter',()=>{const {actor}=fixture();actor.system.movement={speeds:{fly:{value:30}}};Object.defineProperty(actor.system.attributes,'speed',{get(){assert.fail('deprecated speed getter');}});assert.equal(hasFlySpeed(actor),true);actor.system.movement.speeds.fly.value=0;assert.equal(hasFlySpeed(actor),false);});
+test('from above must clear the target body, including Huge and configured heights',()=>{const {actor,source,target}=fixture();target.actor={system:{traits:{size:{value:'huge'}}}};const weapon={isRanged:false};assert.equal(falconPosition(source,target,weapon,actor).above,false);source.elevation=15;assert.equal(falconPosition(source,target,weapon,actor).above,false);source.elevation=20;assert.equal(falconPosition(source,target,weapon,actor).above,true);target.getFlag=()=>({height:25});assert.equal(falconPosition(source,target,weapon,actor).above,false);});

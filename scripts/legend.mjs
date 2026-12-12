@@ -7,8 +7,9 @@ import {installLegendDailies,assignBodyguard} from './legend-dailies.mjs';
 import {installLegendProtection,wrapLegendCheck,prepareGroundContact,immovablePatch} from './legend-protection.mjs';
 import {OblivionService,installOblivion,oblivionState,wrapOblivionDamage} from './oblivion.mjs';
 import {installEyesCounteract} from './eyes-eternity.mjs';
-import {legendUseForActor,installLegendHUD,nativeFreeAction,activateEyes,reserveUnstoppable} from './legend-actions.mjs';
-export function wrapOblivionDeath(original){return function(){return !!featFor(this,'fight-through-oblivion')&&oblivionState(this).active&&hp(this)===0&&!this.statuses?.has('dead')?false:original.call(this);};}
+import {legendUseForActor,installLegendHUD,activateEyes,reserveUnstoppable} from './legend-actions.mjs';
+export function immovableStepMessage(actor,key){return {speaker:ChatMessage.getSpeaker({actor}),content:'<p>Immovable Object prevented Prone. You may Step as a free action.</p>',whisper:[],blind:false,flags:{[ID]:{legendStep:{actor:actor.uuid,key}}}};}
+export function wrapOblivionDeath(original){return function(){const native=original.call(this);return !!featFor(this,'fight-through-oblivion')&&oblivionState(this).active&&hp(this)===0&&!this.statuses?.has('dead')?false:native;};}
 export function wrapIgnoreTerrain(original){return function(token,segment){const effects=original.call(this,token,segment);return featFor(token.actor,'unstoppable-force')&&hasImmovable(token.actor)?effects.filter(e=>e.name!=='difficulty'||e.difficulty<=1):effects;};}
 export function reduceMemoryCondition(item){
  if(!item.inMemoryOnly||item.type!=='condition')return;
@@ -34,15 +35,12 @@ export function installLegend(){
  const requestStep=installGMRequests({requestFlag:'legendStepRequest',replyType:'legend-step-result',label:'Immovable Object',handle:async({actor:uuid,key},user)=>{
   const actor=await fromUuid(uuid);if(!actor||!actor.testUserPermission(user,'OWNER')&&!user.isGM||!hasImmovable(actor))throw Error('Invalid Immovable Object Step request');
   const id=actor.uuid+'|'+key;if(steps.has(id))return;steps.add(id);if(steps.size>500)steps.delete(steps.values().next().value);
-  const owner=game.users.find(u=>u.active&&!u.isGM&&u.character?.uuid===actor.uuid)??game.users.find(u=>u.active&&!u.isGM&&actor.testUserPermission(u,'OWNER'))??game.users.activeGM;
-  await ChatMessage.create({content:'Immovable Object prevented Prone. You may Step as a free action.',whisper:[...new Set([owner.id,...game.users.filter(u=>u.isGM).map(u=>u.id)])],flags:{[ID]:{legendStep:{actor:actor.uuid,user:owner.id,key}}}});
+  await ChatMessage.create(immovableStepMessage(actor,key));
  }});
- const step=(actor,key)=>requestStep({actor:actor.uuid,key}).catch(e=>console.warn(ID+' | Step prompt',e));
+ const step=(actor,key)=>requestStep({actor:actor.uuid,key}).catch(e=>console.warn(ID+' | Step notification',e));
  installLegendProtection({step});installOblivion(service,activeGM);installEyesCounteract();
  const use=legendUseForActor({dailies,eyes:(actor,source)=>actionRequest({op:'eyes',actor:actor.uuid,source:source.uuid}),reserveBurst:async(actor,source)=>{const uuid=await actionRequest({op:'burst',actor:actor.uuid,source:source.uuid});return uuid?await fromUuid(uuid):null;}});installLegendHUD(use,actionDragData);
  Hooks.on('createChatMessage',async message=>{
-  const offer=message.getFlag(ID,'legendStep');
-  if(offer&&message.author?.isGM&&offer.user===game.user.id){const actor=await fromUuid(offer.actor);if(!actor?.isOwner)return;const yes=await foundry.applications.api.DialogV2.confirm({window:{title:'Immovable Object — free Step'},content:'<p>You resisted being knocked prone. Take your free Step?</p>'});if(yes)await nativeFreeAction('step',actor);}
   if(activeGM()){
    const c=message.flags?.pf2e?.context;
    if(c?.options?.includes('kpa:immovable:trip')&&['success','criticalSuccess'].includes(c.unadjustedOutcome)){

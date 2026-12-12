@@ -1,5 +1,6 @@
+import {compatibleEffect} from './compat-effects.mjs';
 import {MODULE_ID as ID} from './settings.mjs';
-import {GUIDING_EFFECTS,guidingFeat,guidingAvailable,guidingBenefits,guidingMarkerData,optionRef,actualGuidingDamage} from './guiding-policy.mjs';
+import {guidingFeat,guidingAvailable,guidingBenefits,guidingMarkerData,optionRef,actualGuidingDamage} from './guiding-policy.mjs';
 const owns=(actor,user)=>user.isGM||actor?.testUserPermission(user,'OWNER');
 const tokenOf=(context,side)=>context?.[side]?.token?.uuid??context?.[side]?.token;
 export class GuidingService{
@@ -7,7 +8,7 @@ export class GuidingService{
  restore(messages){for(const store of messages){const r=store.getFlag(ID,'guidingTransaction');if(r&&!r.expired){this.stores.set(store.id,store);if(r.lease)this.leases.set(r.lease.id,r.lease);}}}
  record(id){const store=this.stores.get(id),data=store?.getFlag(ID,'guidingTransaction');return data?{...structuredClone(data),id}:null;}
  async save(record){const store=this.stores.get(record.id);if(store)await store.setFlag(ID,'guidingTransaction',record);}
- async template(kind){if(!this.templates.has(kind))this.templates.set(kind,fromUuid('Compendium.pf2e.feat-effects.Item.'+GUIDING_EFFECTS[kind]));const doc=await this.templates.get(kind);if(!doc)throw Error('Native '+kind+' effect unavailable; update PF2e');return doc;}
+ async template(kind){if(!this.templates.has(kind))this.templates.set(kind,compatibleEffect(kind));const doc=await this.templates.get(kind);if(!doc)throw Error('Native '+kind+' effect unavailable; update PF2e');return doc;}
  async prepare(payload,user){const source=await fromUuid(payload.source),target=await fromUuid(payload.target);if(!source?.actor||!target?.actor||!owns(source.actor,user)||source.parent?.uuid!==target.parent?.uuid||source.actor.uuid===target.actor.uuid||!guidingFeat(source.actor,'guiding-shot'))throw Error('Guiding Shot needs your creature, its feat and one scene target');
   const strikes=(source.actor.system.actions??[]).flatMap(s=>[s,...(s.altUsages??[])]);if(!strikes.some(s=>s.item?.uuid===payload.weapon&&s.item.isRanged&&s.ready!==false&&s.item.isEquipped!==false))throw Error('Wield a ranged weapon for Guiding Shot');
   const combat=game.combat?.started?game.combat:null;

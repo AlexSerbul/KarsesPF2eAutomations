@@ -4,7 +4,7 @@ import {MODULE_ID as ID} from '../scripts/settings.mjs';
 import {LEGEND_FEATS,makeLegendEffect,EFFECT_UUID,legendCompendiumItems,grounded,legendCondition,conditionValue,counteractResult,runtimeEffect} from '../scripts/legend-policy.mjs';
 import {setEternalChoice,legendDailies,assignBodyguard,bodyguardChargeEffects,bodyguardAllies,bodyguardRow,restoreBodyguardSelection,processLegendDaily,nativeDailiesAPI,installLegendDailies} from '../scripts/legend-dailies.mjs';
 import {wrapLegendCheck,reduceCreatedCondition,reduceUpdatedCondition,tagEternalGrantSource,preventProne,prepareGroundContact,adaptImmovable} from '../scripts/legend-protection.mjs';
-import {reduceMemoryCondition,wrapOblivionDeath,wrapIgnoreTerrain} from '../scripts/legend.mjs';
+import {reduceMemoryCondition,wrapOblivionDeath,wrapIgnoreTerrain,immovableStepMessage} from '../scripts/legend.mjs';
 import {OblivionService,prepareOblivionHP,oblivionState,oblivionStrikeDamage,wrapOblivionDamage} from '../scripts/oblivion.mjs';
 import {activateEyes,activateUnstoppable,applyLegendEffect,nativeFreeAction} from '../scripts/legend-actions.mjs';
 import {counteractStatistic,receiveGrant,verifiedTruesight,resolveEyesCounteract} from '../scripts/eyes-eternity.mjs';
@@ -113,6 +113,23 @@ test('native stance effects are extended once, preserving unrelated rules, and p
 test('free Step/Stride use a native action instance with free cost and never mutate the registered actions',async()=>{
  const {a,cards}=fixture();await nativeFreeAction('step',a);await nativeFreeAction('stride',a);
  assert.deepEqual(cards.map(c=>c.cost),['free','free']);assert.equal(game.pf2e.actions.get('step').cost,1);
+});
+
+test('prevented Prone produces an attributed public notification without a player activation request',()=>{
+ const {a}=fixture(),message=immovableStepMessage(a,'attempt');
+ assert.deepEqual(message.whisper,[]);assert.equal(message.blind,false);
+ assert.equal(message.speaker.actor,a.id);assert.match(message.content,/Step as a free action/);
+ assert.equal(message.flags[ID].legendStep.user,undefined);
+});
+
+test('Oblivion death getter chains exactly once on every branch so libWrapper cannot unregister it',()=>{
+ const {a,b}=fixture();let calls=0;
+ const wrapped=wrapOblivionDeath(function(){calls++;assert.ok(this===a||this===b);return true;});
+ assert.equal(wrapped.call(a),true);assert.equal(calls,1);
+ a.system.attributes.hp.value=0;a.flags[ID]={oblivion:{active:true}};
+ assert.equal(wrapped.call(a),false);assert.equal(calls,2);
+ a.statuses.add('dead');assert.equal(wrapped.call(a),true);assert.equal(calls,3);
+ assert.equal(wrapped.call(b),true);assert.equal(calls,4);
 });
 test('Bodyguard dailies reuse the native effect and replace only this guardian’s charge',async()=>{
  const {a,b,c,docs}=fixture();const template={type:'effect',_stats:{compendiumSource:'Compendium.pf2e.feat-effects.Item.6QFg5v5iW4I3rcAm'},system:{duration:{value:1,unit:'days'},rules:[{key:'EphemeralEffect',affects:'origin',selectors:['attack-roll']}]}};
@@ -253,7 +270,7 @@ test('failed charge creation preserves the previous charge and its saved identit
 
 test('a missing native Bodyguard effect reports its actual error and settles Dailies instead of rejecting Accept',async()=>{
  const {a,b,notices}=fixture(),previous=console.error;console.error=()=>{};let successful=0;
- try{await legendDailies(packet=>assignBodyguard(packet,game.user))[0].process({actor:a,rows:{charge:b.uuid},messages:{add:()=>successful++}});assert.equal(successful,0);assert.ok(notices.some(text=>text.includes('Native Bodyguard effect unavailable')));assert.equal(b.itemTypes.effect.length,0);}finally{console.error=previous;}
+ try{await legendDailies(packet=>assignBodyguard(packet,game.user))[0].process({actor:a,rows:{charge:b.uuid},messages:{add:()=>successful++}});assert.equal(successful,0);assert.ok(notices.some(text=>text.includes('bodyguard effect is unavailable')));assert.equal(b.itemTypes.effect.length,0);}finally{console.error=previous;}
 });
 test('even an unresolved preparation operation is bounded and cannot keep Accept disabled indefinitely',async()=>{
  const {notices}=fixture(),previous=console.error;console.error=()=>{};
@@ -271,3 +288,5 @@ test('native Dailies selection follows the last successful charge, including sta
  const root={querySelectorAll:()=>[select,other]};restoreBodyguardSelection({actor:a},root);assert.equal(select.value,c.uuid);assert.equal(other.value,b.uuid);
  game.actors.party.members=[a,b];select.value=b.uuid;restoreBodyguardSelection({actor:a},root);assert.equal(select.value,b.uuid,'removed charges are not forced into the selector');
 });
+
+test('Bodyguard uses its persistent bundled effect when the installed system lacks it',async()=>{const {a,b,docs}=fixture();const {compatibilityCompendiumItems,compatibilitySources}=await import('../scripts/compat-effects.mjs');for(const data of compatibilityCompendiumItems())docs.set(data._stats.compendiumSource,data);await assignBodyguard({actor:a.uuid,charge:b.uuid},game.user);assert.equal(bodyguardChargeEffects(b,a.uuid).length,1);assert.equal(b.itemTypes.effect[0]._stats.compendiumSource,compatibilitySources('bodyguard')[1]);await assignBodyguard({actor:a.uuid,charge:b.uuid},game.user);assert.equal(b.itemTypes.effect.length,1);});

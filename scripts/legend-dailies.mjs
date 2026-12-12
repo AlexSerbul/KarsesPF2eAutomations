@@ -1,9 +1,9 @@
 import {MODULE_ID as ID} from './settings.mjs';
 import {escapeHTML} from './ui.mjs';
 import {featFor,CONDITION_CHOICES,effectFor,isEffect,EFFECT_UUID,runtimeEffect} from './legend-policy.mjs';
-const BODYGUARD='Compendium.pf2e.feat-effects.Item.6QFg5v5iW4I3rcAm';
+import {compatibleEffect,compatibilitySources} from './compat-effects.mjs';
 const sourceId=i=>i.sourceId??i._stats?.compendiumSource;
-export function bodyguardChargeEffects(actor,guardian){return (actor?.itemTypes?.effect??[]).filter(e=>sourceId(e)===BODYGUARD&&e.system?.context?.origin?.actor===guardian);}
+export function bodyguardChargeEffects(actor,guardian){return (actor?.itemTypes?.effect??[]).filter(e=>compatibilitySources('bodyguard').includes(sourceId(e))&&e.system?.context?.origin?.actor===guardian);}
 export function bodyguardAllies(actor){
  if(!actor)return [];
  const members=game.actors?.party?.members??[];
@@ -13,7 +13,7 @@ export function bodyguardAllies(actor){
 export async function assignBodyguard({actor:uuid,charge},user){
  const actor=await fromUuid(uuid),target=await fromUuid(charge);
  if(!actor?.testUserPermission(user,'OWNER')||!featFor(actor,'bodyguard')||!target||!bodyguardAllies(actor).some(member=>member.uuid===target.uuid))throw Error('Choose another member of the active party for an owned Bodyguard.');
- const template=await fromUuid(BODYGUARD);if(!template)throw Error('Native Bodyguard effect unavailable.');
+ const template=await compatibleEffect('bodyguard');
  const existing=bodyguardChargeEffects(target,actor.uuid).filter(e=>!e.isExpired);
  // Create/refresh the valid new charge before removing the old one. Failed creation must not erase protection.
  const previous=await fromUuid(actor.getFlag(ID,'bodyguardCharge'));

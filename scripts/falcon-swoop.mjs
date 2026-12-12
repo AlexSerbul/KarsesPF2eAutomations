@@ -70,10 +70,5 @@ export function installFalconSwoop(){
   const use=async e=>{e.preventDefault();e.stopPropagation();await useForActor(app.actor);};
   row.querySelector('a').addEventListener('click',use);row.querySelector('a').addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key))use(e);});header.before(row);
  });
- Hooks.on('renderChatMessageHTML',(message,html)=>{
-  const root=html?.[0]??html,item=message.item;if(!root||!item?.actor?.isOwner||falconFeat(item.actor)?.id!==item.id||root.querySelector('[data-kpa-ready-falcon]'))return;
-  const button=document.createElement('button');button.type='button';button.dataset.kpaReadyFalcon='';button.textContent='Ready Falcon Swoop';
-  button.addEventListener('click',()=>useForActor(item.actor));root.querySelector('.message-content')?.append(button);
- });
  const module=game.modules.get(ID);module.api={...module.api,falconSwoop:{useForActor}};
 }

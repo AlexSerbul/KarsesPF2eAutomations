@@ -1,9 +1,17 @@
 import {MODULE_ID as ID} from './settings.mjs';
+import {integration} from './bridge.mjs';
 export const FALCON={name:'Falcon Swoop',img:'modules/karses-pf2e-automations/icons/falcon-swoop.svg',feat:'DUpcEx0yMHGSU6o5',effect:'FalconSwoopFx001'};
 export const falconFeat=actor=>(actor?.itemTypes?.feat??[]).find(i=>(i.slug??i.system?.slug)==='falcon-swoop'||String(i.sourceId??i._stats?.compendiumSource??'').endsWith('.'+FALCON.feat));
 export const falconEffects=actor=>(actor?.itemTypes?.effect??[]).filter(i=>!i.isExpired&&(i.getFlag?.(ID,'customContentKey')==='falcon-swoop-effect'||i.sourceId===falconEffectUUID));
 export const falconEffectUUID='Compendium.'+ID+'.homebrew.Item.'+FALCON.effect;
-export const hasFlySpeed=actor=>(actor?.system?.attributes?.speed?.otherSpeeds??[]).some(s=>s.type==='fly'&&Number(s.total??s.value)>0);
+export const hasFlySpeed=actor=>{const speeds=actor?.system?.movement?.speeds;if(speeds)return Number(speeds.fly?.value??speeds.fly?.total??speeds.fly)>0;return (actor?.system?.attributes?.speed?.otherSpeeds??[]).some(s=>s.type==='fly'&&Number(s.total??s.value)>0);};
+export function targetBodyTop(token){
+ const shared=integration()?.tokenBody?.(token);if(Number.isFinite(shared?.top))return shared.top;
+ const scope='multi-point-token-vision',size=token.actor?.system?.traits?.size?.value??token.actor?.size;
+ const custom=token.getFlag?.(scope,'dimensions3D')?.height??token.actor?.getFlag?.(scope,'dimensions3D')?.height;
+ const height=Number(custom)>0?Number(custom):({tiny:1.5,sm:3,small:3,med:5,medium:5,lg:10,large:10,huge:15,grg:20,gargantuan:20}[size]??5);
+ return Number.isFinite(token.elevation)?token.elevation+height:NaN;
+}
 const doc=t=>t?.document??t;
 export function falconPosition(source,target,item,actor){
  source=doc(source);target=doc(target);
@@ -16,7 +24,7 @@ export function falconPosition(source,target,item,actor){
  const limit=ranged?Number(item.range?.increment??item.system?.range?.increment):Number(actor?.getReach?.({action:'attack',weapon:item}));
  if(!Number.isFinite(limit)||limit<=0)return {valid:false,reason:ranged?'This Strike has no usable range increment.':'Strike reach is unavailable.'};
  if(distance>limit)return {valid:false,reason:ranged?'Falcon Swoop requires the first range increment.':'The target is beyond this Strike’s reach.'};
- const above=Number.isFinite(source.elevation)&&Number.isFinite(target.elevation)&&source.elevation>target.elevation;
+ const above=Number.isFinite(source.elevation)&&source.elevation>targetBodyTop(target);
  return {valid:true,above,distance};
 }
 export function falconEffectData(template,source){

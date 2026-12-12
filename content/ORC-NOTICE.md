@@ -97,3 +97,4 @@ names, titles, and descriptive terms derived from proper nouns), artworks, chara
 
 4. EXPRESSLY DESIGNATED LICENSED MATERIAL
 Expressly Designated Licensed Material: This product contains no Expressly Designated Licensed Material.
+Compatibility content: the Bodyguard, Bodyguard (Penalty), Guiding Shot, Targeting Strike and Fortunate Blow effect rules are reproduced from the PF2e system’s Pathfinder Battlecry! compendium (Paizo Inc., 2025), under the ORC License.
