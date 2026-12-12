@@ -1,7 +1,7 @@
 import {degreeOfSuccess} from './rules.mjs';
 export const FEAR_ACTIONS={
   'disturbing-knowledge':{name:'Disturbing Knowledge',img:'modules/karses-pf2e-automations/icons/disturbing-knowledge.svg',skill:'occultism',rank:3,cost:2,immunity:86400,feat:'hkSuxXOc9qBleJbd',traits:['emotion','fear','mental']},
-  'scare-to-death':{name:'Scare to Death',img:'modules/karses-pf2e-automations/icons/scare-to-death.svg',skill:'intimidation',rank:4,cost:1,immunity:60,feat:'mZttsiWl1ql5NvrH',traits:['emotion','fear','incapacitation']}
+  'scare-to-death':{name:'Scare to Death',img:'modules/karses-pf2e-automations/icons/scare-to-death.svg',skill:'intimidation',rank:4,cost:1,immunity:60,feat:'mZttsiWl1ql5NvrH',traits:['emotion','fear']}
 };
 const outcomes=['criticalFailure','failure','success','criticalSuccess'];
 export function actionFeat(actor,action){

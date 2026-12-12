@@ -57,7 +57,7 @@ test('a forged different PC cannot resolve a prepared transaction and preparatio
 test('validation refuses missing feats before any player roll',async()=>{
  const f=fixture();f.source.actor.itemTypes.feat=[];await assert.rejects(validateAction({action:'scare-to-death',source:'source',targets:['target'],language:'common'},f.owner),/feat/);
 });
-import {rollPlayerAction} from '../scripts/fear-hud.mjs';
+import {rollPlayerAction,rollFearSave} from '../scripts/fear-hud.mjs';
 test('the initial native roll prompt executes on the owning player client, includes the action reference and supports cancellation',async()=>{
  const f=fixture();game.user=f.owner;let args,who;f.source.actor.getStatistic=()=>({check:{roll:async data=>{who=game.user.id;args=data;return null;}}});
  const result=await rollPlayerAction({action:'scare-to-death',source:'source',targets:['target']},{id:'transaction',penalty:0});assert.equal(result,null);assert.equal(who,'player');assert.equal(args.skipDialog,false);assert.equal(args.dc.slug,'will');assert.ok(args.extraRollOptions.includes('kpa:action:transaction'));assert.equal(f.target.actor.items.size,0);
@@ -67,4 +67,13 @@ test('chat updates and volatile Roll serialization never repeat Scare saves or D
 });
 test('immunity icon uses the source token, with a prototype-token fallback',async()=>{
  const f=fixture('disturbing-knowledge');f.source.texture={src:'source-token.webp'};const {id}=await f.prepare();await f.service.resolve(f.check(id,2));assert.equal(f.target.actor.itemTypes.effect.find(i=>i.name.startsWith('Immunity:')).img,'source-token.webp');
+});
+
+test('Scare incapacitation applies only to Fortitude without editing the feat',async()=>{
+ const f=fixture();let initial,save;const feat=f.source.actor.itemTypes.feat[0];feat.system={traits:{value:['emotion','fear','incapacitation']}};feat.clone=update=>({system:{traits:{value:update['system.traits.value']}}});
+ f.source.actor.getStatistic=()=>({check:{roll:async args=>{initial=args;}}});f.target.actor.getStatistic=()=>({check:{roll:async args=>{save=args;}}});
+ await rollPlayerAction({action:'scare-to-death',source:'source',targets:['target']},{id:'tx',penalty:0});
+ assert.ok(!initial.traits.includes('incapacitation'));assert.ok(!initial.extraRollOptions.includes('item:trait:incapacitation'));assert.deepEqual(initial.item.system.traits.value,['emotion','fear']);assert.ok(feat.system.traits.value.includes('incapacitation'));
+ await rollFearSave({source:'source',targets:[{uuid:'target'}],action:'scare-to-death',saveDC:35,id:'tx',revision:'r'});
+ assert.ok(save.traits.includes('incapacitation'));assert.ok(save.extraRollOptions.includes('item:trait:incapacitation'));assert.equal(save.origin,f.source.actor);assert.equal(save.item,feat);assert.equal(save.skipDialog,false);
 });

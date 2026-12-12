@@ -7,17 +7,19 @@ import {escapeHTML as escape} from './ui.mjs';
 export async function rollPlayerAction(payload,prepared){
   const source=await fromUuid(payload.source),target=await fromUuid(payload.targets[0]),config=FEAR_ACTIONS[payload.action],feat=actionFeat(source.actor,payload.action);
   const modifiers=prepared.penalty?[new game.pf2e.Modifier({slug:'scare-to-death-unintelligible',label:'Cannot hear or understand',modifier:prepared.penalty,type:'circumstance'})]:[];
-  return source.actor.getStatistic(config.skill).check.roll({token:source,target:target.actor,item:feat,action:payload.action,title:config.name,dc:{slug:'will',visible:false},traits:config.traits,modifiers,extraRollOptions:[actionOption(prepared.id),'action:'+payload.action,...config.traits.map(t=>'item:trait:'+t)],skipDialog:false,messageMode:'public',rollMode:'publicroll'});
+  return source.actor.getStatistic(config.skill).check.roll({token:source,target:target.actor,item:payload.action==='scare-to-death'&&feat?.system?.traits?.value?.includes('incapacitation')?feat.clone({'system.traits.value':feat.system.traits.value.filter(t=>t!=='incapacitation')},{keepId:true}):feat,action:payload.action,title:config.name,dc:{slug:'will',visible:false},traits:config.traits,modifiers,extraRollOptions:[actionOption(prepared.id),'action:'+payload.action,...config.traits.map(t=>'item:trait:'+t)],skipDialog:false,messageMode:'public',rollMode:'publicroll'});
  }
 
+
+export async function rollFearSave(record){const source=await fromUuid(record.source),target=await fromUuid(record.targets[0].uuid);if(!source?.actor||!target?.actor)throw Error('The original creatures are unavailable');
+  return target.actor.getStatistic('fortitude').check.roll({token:target,origin:source.actor,item:actionFeat(source.actor,record.action),title:'Scare to Death — Fortitude',dc:{value:record.saveDC,visible:false},traits:['emotion','fear','incapacitation'],extraRollOptions:[saveOption(record.id,record.revision),'action:scare-to-death','item:trait:incapacitation'],skipDialog:false,messageMode:'public',rollMode:'publicroll'});
+ }
 
 export function installFearActions(){
  let queue=Promise.resolve();const enqueue=task=>{const job=queue.catch(()=>{}).then(task);queue=job.catch(error=>ui.notifications.error(error.message));return job;};
  const activeGM=()=>game.user.isGM&&game.users.activeGM?.id===game.user.id;
- async function rollSave(record){const source=await fromUuid(record.source),target=await fromUuid(record.targets[0].uuid);if(!source?.actor||!target?.actor)throw Error('The original creatures are unavailable');
-  return target.actor.getStatistic('fortitude').check.roll({token:target,origin:source.actor,item:actionFeat(source.actor,record.action),title:'Scare to Death — Fortitude',dc:{value:record.saveDC,visible:false},traits:['emotion','fear','incapacitation'],extraRollOptions:[saveOption(record.id,record.revision),'action:scare-to-death','item:trait:incapacitation'],skipDialog:false,messageMode:'public',rollMode:'publicroll'});
- }
- const service=new FearService({rollSave});
+
+ const service=new FearService({rollSave:rollFearSave});
  const request=installGMRequests({requestFlag:'fearRequest',replyType:'fear-result',label:'Feat action',handle:(payload,user)=>enqueue(async()=>{
   if(payload.op==='prepare')return service.prepare(payload,user);
   if(payload.op==='save'&&user.isGM){const store=game.messages.get(payload.id),record=store?.getFlag(ID,'transaction');if(record?.rows[0]?.pending)return service.promptSave({...record,id:store.id});return;}

@@ -1,3 +1,8 @@
+# 1.4.1
+
+- Apply the requested Fortitude-only incapacitation ruling to Scare to Death. Its initial Intimidation roll uses a temporary trait-filtered feat; the original actor item is unchanged.
+- Regression coverage verifies both native roll stages. This deliberately adjusts the published whole-action trait.
+
 ## 1.4.0 — 2026-12-12
 
 - Add GM-only force-apply controls to Guiding Shot and eligible Fight Through Oblivion Strike cards. Confirm hit/critical outcome and actual damage where required; reuse existing effects/healing, validate current targets/feats, reject consumed or obsolete actions, and prevent duplicate application. Native rerolls still reconcile Guiding Shot.
