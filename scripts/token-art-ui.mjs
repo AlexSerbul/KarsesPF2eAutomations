@@ -1,6 +1,6 @@
+import {MODULE_ID as ID} from './settings.mjs';
 import {escapeHTML as escape} from './ui.mjs';
-import {artRules,mayConfigureArt,effectIdentity,saveArtRules,transitionTypes} from './token-art-rules.mjs';
-const editors=new WeakMap();
+import {ART_FLAG,artRules,mayConfigureArt,effectIdentity,transitionTypes} from './token-art-rules.mjs';
 const option=(value,label,current)=>'<option value="'+escape(value)+'" '+(value===current?'selected':'')+'>'+escape(label)+'</option>';
 const number=(key,label,value)=>'<label>'+label+'<input data-art-field="'+key+'" type="number" step="any" value="'+(Number.isFinite(value)?value:'')+'" placeholder="Inherit base"></label>';
 export function ruleEditorHTML(rule,index,actor){
@@ -29,16 +29,14 @@ export function readEditorRules(root,draft){
   return rule;
  });
 }
-export async function openTokenArtEditor(token){
+export function mountTokenArtEditor(root,token){
  if(!mayConfigureArt(token))throw Error('You do not have permission to configure these token image rules.');
- const existing=editors.get(token);if(existing){existing.bringToFront?.();return existing;}
- let draft=structuredClone(artRules(token)),root;
- const dialog=new foundry.applications.api.DialogV2({window:{title:'Advanced Token Image Settings',resizable:true},position:{width:680},form:{closeOnSubmit:false},content:'<section class="kpa-art-editor"><p>First matching rule wins. Blank scale/offset fields inherit the base appearance. Changes affect artwork only.</p><div data-art-list></div><button type="button" data-art-action="add">Add rule</button></section>',buttons:[{action:'save',label:'Save rules',default:true,callback:async()=>{try{draft=readEditorRules(root,draft);await saveArtRules(token,draft);await dialog.close();}catch(e){ui.notifications.warn(e.message);}}},{action:'cancel',label:'Cancel',callback:()=>dialog.close()}]});
+ let draft=structuredClone(artRules(token));
  const sections=()=>{for(const row of root.querySelectorAll('[data-art-rule]')){const type=row.querySelector('[data-art-field=trigger]').value;for(const part of row.querySelectorAll('[data-art-section]'))part.hidden=part.dataset.artSection!==type;}};
- const paint=()=>{root.querySelector('[data-art-list]').innerHTML=draft.map((r,i)=>ruleEditorHTML(r,i,token.actor??token.parent)).join('')||'<p>No rules. This token uses its normal appearance.</p>';sections();};
- dialog.addEventListener('render',()=>{
-  root=dialog.element.querySelector('.kpa-art-editor');paint();
-  root.addEventListener('change',sections);
+ const sync=()=>{root.querySelector('[data-art-value]').value=JSON.stringify(draft);};
+ const paint=()=>{root.querySelector('[data-art-list]').innerHTML=draft.map((r,i)=>ruleEditorHTML(r,i,token.actor??token.parent)).join('')||'<p>No rules. This token uses its normal appearance.</p>';sections();sync();};
+ paint();
+  root.addEventListener('change',()=>{draft=readEditorRules(root,draft);sections();sync();});
   root.addEventListener('click',event=>{
    const button=event.target.closest('[data-art-action]');if(!button)return;event.preventDefault();event.stopPropagation();draft=readEditorRules(root,draft);
    const action=button.dataset.artAction,row=button.closest('[data-art-rule]'),index=draft.findIndex(r=>r.id===row?.dataset.artRule);
@@ -61,17 +59,18 @@ export async function openTokenArtEditor(token){
     draft=readEditorRules(root,draft);const rule=draft.find(r=>r.id===box.closest('[data-art-rule]').dataset.artRule);if(!rule)return;rule.effect=effectIdentity(effect);rule.effectLabel=effect.name;paint();
    }catch(e){ui.notifications.warn(e.message);}
   });
- },{once:true});
- editors.set(token,dialog);dialog.addEventListener('close',()=>editors.delete(token),{once:true});
- return dialog.render({force:true});
+
+}
+export function renderTokenArtSettings(app,html){
+ const root=html?.querySelector?html:html?.[0],token=app.document??app.token;
+ if(!root||!mayConfigureArt(token)||root.querySelector('[data-kpa-art-config]'))return;
+ // Navigation links also have data-tab="appearance". Only append to the tab body.
+ const appearance=root.querySelector('.tab[data-tab="appearance"]')??root.querySelector('section[data-tab="appearance"]');
+ if(!appearance)return;
+ const section=document.createElement('details');section.className='kpa-art-config';section.dataset.kpaArtConfig='';
+ section.innerHTML='<summary>Advanced Token Image Settings</summary><section class="kpa-art-editor"><p>First matching rule wins. Blank scale/offset fields inherit the base appearance. Save with Update Token.</p><input type="hidden" data-art-value data-dtype="JSON" name="flags.'+ID+'.'+ART_FLAG+'"><div data-art-list></div><button type="button" data-art-action="add">Add rule</button></section>';
+ appearance.append(section);mountTokenArtEditor(section.querySelector('.kpa-art-editor'),token);
 }
 export function installTokenArtUI(){
- const render=(app,html)=>{
-  const root=html?.querySelector?html:html?.[0],token=app.document??app.token;
-  if(!root||!mayConfigureArt(token)||root.querySelector('[data-kpa-art-config]'))return;
-  const appearance=root.querySelector('[data-tab="appearance"]')??root.querySelector('.standard-form')??root.querySelector('form')??root;
-  const button=document.createElement('button');button.type='button';button.dataset.kpaArtConfig='';button.textContent='Advanced Token Image Settings';
-  button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();openTokenArtEditor(token).catch(e=>ui.notifications.warn(e.message));});appearance.append(button);
- };
- Hooks.on('renderTokenConfig',render);Hooks.on('renderPrototypeTokenConfig',render);
+ Hooks.on('renderTokenConfig',renderTokenArtSettings);Hooks.on('renderPrototypeTokenConfig',renderTokenArtSettings);
 }

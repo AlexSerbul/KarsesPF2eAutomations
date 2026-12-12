@@ -1,6 +1,6 @@
 # Advanced Token Image Settings
 
-Open Token Configuration → Appearance → Advanced Token Image Settings. Prototype Token Configuration supports the same controls for newly placed tokens.
+Open Token Configuration → Appearance → expand Advanced Token Image Settings (collapsed by default). Edit the rules inline and save with the normal Update Token button. Closing without submitting discards changes. Prototype Token Configuration supports the same controls for newly placed tokens.
 
 GMs can edit any token. Trusted Players can edit tokens that Foundry already permits them to configure. Regular Players have no editor access; all clients see the resulting artwork. The module never grants ownership or token-configuration permissions.
 

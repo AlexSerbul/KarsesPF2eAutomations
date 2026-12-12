@@ -1,3 +1,9 @@
+## 1.3.4 — 2026-12-12
+
+- Move Advanced Token Image Settings into a collapsed section inside Appearance. Select the actual tab body rather than its navigation link, fixing the wrapped/broken token navigation.
+- Reuse the rule editor inline, saving through the native Update Token form with a typed JSON flag field. Keep image browsing, effect drops, ordering and existing GM/Trusted ownership checks.
+- Validation: 191 automated tests, syntax checks and native-compendium/package build; no live Foundry UI claim.
+
 ## 1.3.3 — 2026-12-12
 
 - Guiding Shot activation now readies the next ranged Strike without selecting a weapon/target or opening an attack picker. Melee, formula previews and cancelled prompts preserve readiness; the next completed ranged Strike carries the original transaction and reroll context.

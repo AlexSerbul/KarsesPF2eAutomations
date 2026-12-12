@@ -81,3 +81,5 @@ Bodyguard daily choices now come only from the native active party roster (exclu
 Bodyguard and Guiding Shot prefer installed PF2e effects, with stable native-rule compatibility copies in this module’s compendium for versions lacking those effects. Using the Guiding Shot feat directly readies the same next ranged Strike as its HUD shortcut. Immovable Object posts a public free-Step reminder without a popup.
 
 Bodyguard and Eternal Legend retain artwork in the actor effect list but hide their token overlay icons. Existing generated effects are repaired on reload, including Bodyguard’s Granted by link to the guardian’s owned feat. Fight Through Oblivion blocks damage/healing at native damage application rather than using the unsupported all-damage Immunity rule. Its scoped PF2e Workbench HP-hook adapter skips the ordinary knockout workflow only for the feat’s protected drop to zero; other actors, prior Dying and normal healing remain under Workbench.
+
+Advanced Token Image Settings now lives in a collapsed section inside the Appearance tab. Edit inline and save with Update Token; no extra tab or editor popup is added.

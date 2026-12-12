@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {MODULE_ID as ID} from '../scripts/settings.mjs';
 import {ART_FLAG,mayConfigureArt,winningAppearance,validateArtRules,saveArtRules,ruleMatches} from '../scripts/token-art-rules.mjs';
 import {wrapArtPreparation,wrapArtUpdate,rememberDisplayedArt,guardArtEdit,installTokenArt} from '../scripts/token-art.mjs';
-import {readEditorRules,ruleEditorHTML,installTokenArtUI,openTokenArtEditor} from '../scripts/token-art-ui.mjs';
+import {readEditorRules,ruleEditorHTML,installTokenArtUI,mountTokenArtEditor} from '../scripts/token-art-ui.mjs';
 const base={src:'normal.webp',scaleX:-.8,scaleY:1.2,anchorX:.5,anchorY:.4};
 const rule=(id,extra={})=>({id,trigger:'hp',hpMode:'percent',threshold:50,condition:'',effect:'',effectLabel:'',image:id+'.webp',scale:null,offsetX:null,offsetY:null,transition:'animated',animation:'fade',duration:600,...extra});
 function fixture(){
@@ -94,12 +94,16 @@ test('simultaneous native movement retains its own duration; the artwork animate
  assert.equal(f.calls[0].options,options);assert.equal(f.calls[0].change.x,500);assert.equal(f.calls[0].change.y,600);assert.equal(animations.length,1);assert.deepEqual(Object.keys(animations[0].target),['texture']);assert.equal(animations[0].options.duration,600);assert.notEqual(animations[0].options.name,'movement');assert.equal(f.token._source.x,100);
 });
 
-test('native TokenConfig exposes one editor button only to GM or authorized Trusted owners',async()=>{
- const f=fixture(),previous={Hooks:globalThis.Hooks,document:globalThis.document};const handlers=new Map();let added=0;
- globalThis.Hooks={on:(name,fn)=>handlers.set(name,fn)};globalThis.document={createElement:()=>({dataset:{},addEventListener(){}})};
- const root={querySelector:selector=>selector==='[data-kpa-art-config]'?added?{}:null:selector==='[data-tab="appearance"]'?{append:()=>added++}:null};
- try{installTokenArtUI();game.user=f.player;handlers.get('renderTokenConfig')({document:f.token},root);assert.equal(added,0);await assert.rejects(openTokenArtEditor(f.token));game.user={id:'other',role:2};handlers.get('renderTokenConfig')({document:f.token},root);assert.equal(added,0);game.user=f.owner;handlers.get('renderTokenConfig')({document:f.token},root);handlers.get('renderTokenConfig')({document:f.token},root);assert.equal(added,1);}finally{Object.assign(globalThis,previous);}
+test('native TokenConfig mounts one collapsed inline editor in the Appearance body, never navigation, respecting Trusted ownership',()=>{
+ const f=fixture(),previous={Hooks:globalThis.Hooks,document:globalThis.document};const handlers=new Map(),listeners=new Map(),value={value:''},list={innerHTML:''};let added=0,section;
+ const editor={querySelector:s=>s==='[data-art-value]'?value:s==='[data-art-list]'?list:null,querySelectorAll:()=>[],addEventListener:(name,fn)=>listeners.set(name,fn)};
+ globalThis.Hooks={on:(name,fn)=>handlers.set(name,fn)};globalThis.document={createElement:tag=>{assert.equal(tag,'details');section={dataset:{},querySelector:s=>s==='.kpa-art-editor'?editor:null};return section;}};
+ const root={querySelector:selector=>{assert.notEqual(selector,'[data-tab="appearance"]','do not select the nav link');return selector==='[data-kpa-art-config]'?added?{}:null:selector==='.tab[data-tab="appearance"]'?{append:()=>added++}:null;}};
+ try{installTokenArtUI();game.user=f.player;handlers.get('renderTokenConfig')({document:f.token},root);assert.equal(added,0);assert.throws(()=>mountTokenArtEditor(editor,f.token));game.user={id:'other',role:2};handlers.get('renderTokenConfig')({document:f.token},root);assert.equal(added,0);game.user=f.owner;handlers.get('renderTokenConfig')({document:f.token},root);handlers.get('renderTokenConfig')({document:f.token},root);assert.equal(added,1);assert.equal(!!section.open,false);assert.match(section.innerHTML,/<summary>Advanced Token Image Settings<\/summary>/);assert.match(section.innerHTML,/data-dtype="JSON"/);assert.ok(section.innerHTML.includes('name="flags.'+ID+'.'+ART_FLAG+'"'));assert.deepEqual(JSON.parse(value.value),[]);assert.ok(listeners.has('drop'));
+ f.token.flags[ID][ART_FLAG]=[rule('hurt')];added=0;handlers.get('renderPrototypeTokenConfig')({document:f.token},root);assert.deepEqual(JSON.parse(value.value),[rule('hurt')]);
+ }finally{Object.assign(globalThis,previous);}
 });
+
 test('repeated native preparation does not accumulate offsets or overwrite another native Token Image rule when none of these rules match',()=>{
  const f=fixture();f.token.flags[ID][ART_FLAG]=[rule('hurt',{offsetX:10})];
  const native=wrapArtPreparation(function(){this.texture={...this._source.texture,src:'native-form.webp'};});
