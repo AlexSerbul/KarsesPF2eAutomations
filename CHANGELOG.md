@@ -1,3 +1,11 @@
+## 1.4.0 — 2026-12-12
+
+- Add GM-only force-apply controls to Guiding Shot and eligible Fight Through Oblivion Strike cards. Confirm hit/critical outcome and actual damage where required; reuse existing effects/healing, validate current targets/feats, reject consumed or obsolete actions, and prevent duplicate application. Native rerolls still reconcile Guiding Shot.
+- Cache managed wrapper adapter chains weakly per native continuation; rebuild when another adapter joins, preserving foreign wrappers and receivers.
+- Skip unrelated chat/transport work in Guiding Shot and Oblivion queues; skip empty Guiding Shot expiry passes. Recover cached compendium templates after failed lookups and index artwork editor rows by rule ID.
+- Standardize receipt-based private-reply cleanup for all automatic GM requests. Delayed clients receive results before deletion; no manual approval or custom socket dependency is introduced.
+- Validation: 211 automated tests, syntax checks and native-compendium/package build. Controlled wrapper tests compile once across 1,000 calls sharing a native continuation. No live-world performance or multiplayer acceptance claim.
+
 ## 1.3.7 — 2026-12-12
 
 - Apply Falcon Swoop on the activating owner before posting its native feat card, without waiting for any delegated chat-card handling or requesting GM authority. Record the activating user on the effect.

@@ -41,6 +41,17 @@ export class OblivionService {
   if(!oblivionStrikeDamage(message))return;
   const origin=message.flags.pf2e.origin,actor=await fromUuid(origin?.actor),target=await fromUuid(message.flags.pf2e.appliedDamage.uuid),item=await fromUuid(origin?.uuid);
   if(!actor||!featFor(actor,'fight-through-oblivion')||!target||!item?.isOfType?.('weapon','melee')||!actor.isEnemyOf?.(target)||!oblivionState(actor).active||hp(actor)!==0||message.getFlag(ID,'oblivionResolved'))return;
+  return this.healAfterStrike(actor,message);
+ }
+ async forceStrike({message:id,damage},user){
+  if(!user?.isGM||damage!==true)throw Error('A GM must confirm that this Strike damaged a foe.');
+  const message=game.messages.get(id),context=message?.flags?.pf2e?.context,origin=message?.flags?.pf2e?.origin;
+  if(context?.type!=='attack-roll'||!context.options?.includes('action:strike'))throw Error('Use a native Strike attack card.');
+  const actor=message.actor??await fromUuid(origin?.actor),target=await fromUuid(context.target?.actor),item=await fromUuid(origin?.uuid);
+  if(!actor||!target||!featFor(actor,'fight-through-oblivion')||!actor.isEnemyOf?.(target)||!item?.isOfType?.('weapon','melee')||!oblivionState(actor).active||hp(actor)!==0||message.getFlag(ID,'oblivionResolved'))throw Error('Fight Through Oblivion is unavailable for this Strike.');
+  await message.setFlag(ID,'oblivionForced',user.id);return this.healAfterStrike(actor,message);
+ }
+ async healAfterStrike(actor,message){
   await message.setFlag(ID,'oblivionResolved',true);
   const generation=oblivionState(actor).generation,roll=await new Roll('4d8+30').evaluate();
   await roll.toMessage({speaker:ChatMessage.getSpeaker({actor}),flavor:'Fight Through Oblivion — healing'});
@@ -56,7 +67,7 @@ export class OblivionService {
 export function installOblivion(service,activeGM){
  Hooks.on('preUpdateActor',prepareOblivionHP);
  Hooks.on('updateActor',(actor,change)=>{if(activeGM()&&(updateValue(change,'flags.'+ID+'.oblivion')!==undefined||updateValue(change,'system.attributes.hp.value')!==undefined))return service.enqueue(()=>service.synchronize(actor));});
- Hooks.on('createChatMessage',message=>{if(activeGM())return service.enqueue(()=>service.damage(message));});
+ Hooks.on('createChatMessage',message=>{if(activeGM()&&oblivionStrikeDamage(message))return service.enqueue(()=>service.damage(message));});
  Hooks.on('updateCombat',(combat,change)=>{
   if(!activeGM()||!['round','turn'].some(k=>Object.hasOwn(change,k)))return;
   const previous=combat.previous;if(previous?.combatantId){const c=combat.combatants.get(previous.combatantId);if(c?.actor)return service.enqueue(()=>service.endTurn(c.actor,combat.id+':'+previous.round+':'+previous.turn));}

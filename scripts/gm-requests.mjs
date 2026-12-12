@@ -1,6 +1,6 @@
 import {MODULE_ID as ID} from './settings.mjs';
 /** Authenticated native requests and private replies share Foundry's document transport. */
-export function installGMRequests({handle,requestFlag,replyType,label,replyViaDocument=true,acknowledgeReply=false}) {
+export function installGMRequests({handle,requestFlag,replyType,label,replyViaDocument=true,acknowledgeReply=true}) {
   const pending = new Map(), processed = new Set(), channel = `module.${ID}`;
   const replyFlag=requestFlag+'Reply';
   const ackFlag=requestFlag+'Ack',acknowledged=new Set(),receipts=new Set(),replyTimers=new Map();

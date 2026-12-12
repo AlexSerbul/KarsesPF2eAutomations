@@ -1,0 +1,7 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {strikeFallbackButton} from '../scripts/strike-fallbacks.mjs';
+test('Strike fallback is GM-only, renders once and prevents concurrent duplicate application',async()=>{
+ let button,handler,release,applied=0,appends=0;const root={querySelector:s=>s==='.message-content'?{append(){appends++;}}:button??null};globalThis.document={createElement:()=>{button={dataset:{},addEventListener:(_event,fn)=>handler=fn};return button;}};globalThis.game={user:{isGM:false}};globalThis.ui={notifications:{warn:message=>assert.fail(message)}};globalThis.foundry={applications:{api:{DialogV2:{wait:()=>new Promise(r=>release=r)}}}};
+ const message={flags:{pf2e:{context:{type:'attack-roll'}}}},options={kind:'test',label:'Force apply',apply:()=>applied++};strikeFallbackButton(message,root,options);assert.equal(appends,0);game.user.isGM=true;strikeFallbackButton(message,root,options);strikeFallbackButton(message,root,options);assert.equal(appends,1);
+ const event={preventDefault(){},stopPropagation(){}},first=handler(event),second=handler(event);release({degree:2,damage:true});await Promise.all([first,second]);assert.equal(applied,1);assert.equal(button.disabled,false);
+});
+test('unrelated chat cards never get force-apply buttons',()=>{globalThis.game={user:{isGM:true}};globalThis.document={createElement:()=>assert.fail('not an attack')};strikeFallbackButton({flags:{}},{querySelector:()=>null},{kind:'none'});});

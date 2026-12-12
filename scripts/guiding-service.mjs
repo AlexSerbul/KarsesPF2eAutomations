@@ -8,7 +8,7 @@ export class GuidingService{
  restore(messages){for(const store of messages){const r=store.getFlag(ID,'guidingTransaction');if(r&&!r.expired){this.stores.set(store.id,store);if(r.lease)this.leases.set(r.lease.id,r.lease);}}}
  record(id){const store=this.stores.get(id),data=store?.getFlag(ID,'guidingTransaction');return data?{...structuredClone(data),id}:null;}
  async save(record){const store=this.stores.get(record.id);if(store)await store.setFlag(ID,'guidingTransaction',record);}
- async template(kind){if(!this.templates.has(kind))this.templates.set(kind,compatibleEffect(kind));const doc=await this.templates.get(kind);if(!doc)throw Error('Native '+kind+' effect unavailable; update PF2e');return doc;}
+ async template(kind){if(!this.templates.has(kind))this.templates.set(kind,compatibleEffect(kind).catch(error=>{this.templates.delete(kind);throw error;}));const doc=await this.templates.get(kind);if(!doc)throw Error('Native '+kind+' effect unavailable; update PF2e');return doc;}
  async prepare(payload,user){const source=await fromUuid(payload.source),target=await fromUuid(payload.target);if(!source?.actor||!target?.actor||!owns(source.actor,user)||source.parent?.uuid!==target.parent?.uuid||source.actor.uuid===target.actor.uuid||!guidingFeat(source.actor,'guiding-shot'))throw Error('Guiding Shot needs your creature, its feat and one scene target');
   const strikes=(source.actor.system.actions??[]).flatMap(s=>[s,...(s.altUsages??[])]);if(!strikes.some(s=>s.item?.uuid===payload.weapon&&s.item.isRanged&&s.ready!==false&&s.item.isEquipped!==false))throw Error('Wield a ranged weapon for Guiding Shot');
   const combat=game.combat?.started?game.combat:null;
@@ -27,8 +27,21 @@ export class GuidingService{
   if(record.check===message.id||record.expired)return;const roll=message.rolls?.[0];if(!Number.isInteger(roll?.degreeOfSuccess))return;
   if(record.check&&!context.isReroll)return;
   if(record.baseUsed||record.boostUsed){ui.notifications.warn('Guiding Shot rerolled after its benefit was used; the GM must review the later attack.');return;}
-  if(!record.check)record.start=game.time.worldTime;record.check=message.id;if(message.getFlag(ID,'mirrorPending'))return;const mirror=message.getFlag(ID,'mirrorImage');record.hit=roll.degreeOfSuccess>=2&&!mirror?.blocked;record.critical=roll.degreeOfSuccess===3&&!mirror?.imageHit;record.damage=false;record.damageMessage=null;
+  if(!record.check)record.start=game.time.worldTime;record.check=message.id;if(message.getFlag(ID,'mirrorPending'))return;const mirror=message.getFlag(ID,'mirrorImage');record.hit=roll.degreeOfSuccess>=2&&!mirror?.blocked;record.critical=roll.degreeOfSuccess===3&&!mirror?.imageHit;record.damage=false;record.damageMessage=null;record.manual=null;
   await this.save(record);await this.marker(record);
+ }
+ async force(payload,user){
+  if(!user?.isGM)throw Error('Only a GM can force Strike effects.');
+  await this.expire(game.combat);
+  const record=this.record(payload.id),message=game.messages.get(payload.message),context=message?.flags?.pf2e?.context;
+  if(!record||record.expired||record.baseUsed||record.boostUsed)throw Error('This opening is expired or already consumed.');
+  if(context?.type!=='attack-roll'||optionRef(context.options,'kpa:guiding-source:')!==record.id||tokenOf(context,'origin')!==record.source||tokenOf(context,'target')!==record.target||record.check&&record.check!==message.id)throw Error('Use the current Guiding Shot attack card.');
+  const source=await fromUuid(record.source),target=await fromUuid(record.target);
+  if(!source?.actor||!target?.actor||source.parent?.uuid!==target.parent?.uuid||source.actor.uuid!==record.actor||target.actor.uuid!==record.targetActor||message.flags?.pf2e?.origin?.uuid!==record.weapon||!guidingFeat(source.actor,'guiding-shot')||![2,3].includes(payload.degree))throw Error('Invalid Guiding Shot correction.');
+  record.hit=true;record.critical=payload.degree===3;record.check=message.id;
+  record.damage=record.damage||payload.damage===true;record.targeting=!!guidingFeat(source.actor,'targeting-strike');record.fortunate=!!guidingFeat(source.actor,'fortunate-blow');
+  record.manual={user:user.id,message:message.id,degree:payload.degree,damage:payload.damage===true};
+  await this.save(record);await this.marker(record);return true;
  }
  async reserve(payload,user){const actorToken=await fromUuid(payload.source),target=await fromUuid(payload.target);if(!actorToken?.actor||!target?.actor||!owns(actorToken.actor,user)||actorToken.parent?.uuid!==target.parent?.uuid)throw Error('Invalid follow-up attacker');const records=[...this.stores.keys()].map(id=>this.record(id)).filter(r=>r.target===payload.target&&guidingAvailable(r,actorToken.actor.uuid,game.time.worldTime));if(!records.length)return null;
   if(records.some(r=>r.lease&&game.users.get(r.lease.user)?.active))throw Error('Another attack is already using this Guiding Shot; finish or cancel that roll first');

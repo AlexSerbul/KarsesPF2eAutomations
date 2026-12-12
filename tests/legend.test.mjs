@@ -5,7 +5,7 @@ import {LEGEND_FEATS,makeLegendEffect,EFFECT_UUID,legendCompendiumItems,grounded
 import {setEternalChoice,legendDailies,assignBodyguard,bodyguardChargeEffects,bodyguardAllies,bodyguardRow,restoreBodyguardSelection,processLegendDaily,nativeDailiesAPI,installLegendDailies,bodyguardPresentation,repairLegendPresentation} from '../scripts/legend-dailies.mjs';
 import {wrapLegendCheck,reduceCreatedCondition,reduceUpdatedCondition,tagEternalGrantSource,preventProne,prepareGroundContact,adaptImmovable} from '../scripts/legend-protection.mjs';
 import {reduceMemoryCondition,wrapOblivionDeath,wrapIgnoreTerrain,immovableStepMessage} from '../scripts/legend.mjs';
-import {OblivionService,prepareOblivionHP,oblivionState,oblivionStrikeDamage,wrapOblivionDamage,wrapWorkbenchZeroHP,installWorkbenchOblivion,wrapWorkbenchHookOn,wrapWorkbenchHookOff} from '../scripts/oblivion.mjs';
+import {OblivionService,prepareOblivionHP,oblivionState,oblivionStrikeDamage,wrapOblivionDamage,installOblivion,wrapWorkbenchZeroHP,installWorkbenchOblivion,wrapWorkbenchHookOn,wrapWorkbenchHookOff} from '../scripts/oblivion.mjs';
 import {activateEyes,activateUnstoppable,applyLegendEffect,nativeFreeAction} from '../scripts/legend-actions.mjs';
 import {counteractStatistic,receiveGrant,verifiedTruesight,resolveEyesCounteract} from '../scripts/eyes-eternity.mjs';
 import {actionMacroDocuments,actionDragData} from '../scripts/action-shortcuts.mjs';
@@ -330,4 +330,21 @@ test('Bodyguard Granted by links open the guardian actor, migrating owned-feat l
  const {a}=fixture(),feat=a.itemTypes.feat.find(f=>f.slug==='bodyguard');const text='<p>Granted by @UUID['+feat.uuid+']{Bodyguard}</p><p>Other: @UUID[Item.custom]</p>';
  const patch=bodyguardPresentation({img:'custom.webp',system:{description:{value:text}}},a);assert.equal(patch['system.description.value'],'<p>Granted by @UUID['+a.uuid+']</p><p>Other: @UUID[Item.custom]</p>');
  assert.equal(bodyguardPresentation({img:'custom.webp',system:{description:{value:patch['system.description.value']}}},a)['system.description.value'],undefined);
+});
+
+test('Oblivion does not enqueue unrelated chat messages or fully resisted/non-Strike damage',()=>{
+ fixture();let queued=0;const handlers=new Map();globalThis.Hooks={on:(name,fn)=>handlers.set(name,fn),once(){}};installOblivion({enqueue(){queued++;}},()=>true);const receive=handlers.get('createChatMessage');
+ receive({flags:{}});receive({flags:{pf2e:{context:{type:'attack-roll',options:['action:strike']}}}});receive({flags:{pf2e:{context:{type:'damage-taken',options:['action:strike']},appliedDamage:{isHealing:false,updates:[]}}}});assert.equal(queued,0);
+ receive({flags:{pf2e:{context:{type:'damage-taken',options:['action:strike']},appliedDamage:{isHealing:false,updates:[{path:'system.attributes.hp.value',value:5}]}}}});assert.equal(queued,1);
+});
+
+test('GM-confirmed damaging Strike can resolve Oblivion once using the normal healing workflow',async()=>{
+ const {a,b,docs,cards}=fixture(),service=new OblivionService();a.system.attributes.hp.value=0;b.system.details.alliance='opposition';await a.setFlag(ID,'oblivion',{active:true,generation:'force'});await service.synchronize(a);
+ const weapon={uuid:'Actor.a.Item.weapon',isOfType:(...types)=>types.includes('weapon')};docs.set(weapon.uuid,weapon);
+ const message=await ChatMessage.create({flags:{pf2e:{origin:{actor:a.uuid,uuid:weapon.uuid},context:{type:'attack-roll',options:['action:strike'],target:{actor:b.uuid}}}}});
+ await service.forceStrike({message:message.id,damage:true},game.user);assert.equal(a.hitPoints.value,48);assert.equal(message.getFlag(ID,'oblivionForced'),'gm');assert.equal(oblivionState(a).active,false);
+ await assert.rejects(service.forceStrike({message:message.id,damage:true},game.user),/unavailable/);assert.equal(cards.filter(c=>c.formula==='4d8+30').length,1);
+});
+test('Oblivion manual fallback requires GM authority and explicit actual-damage confirmation',async()=>{
+ fixture();const service=new OblivionService();await assert.rejects(service.forceStrike({message:'unknown',damage:true},{isGM:false}),/GM/);await assert.rejects(service.forceStrike({message:'unknown',damage:false},{isGM:true}),/confirm/);
 });

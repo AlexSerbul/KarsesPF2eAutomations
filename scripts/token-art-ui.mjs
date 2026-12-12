@@ -19,8 +19,9 @@ export function ruleEditorHTML(rule,index,actor,{open=false}={}){
  '<div class="kpa-art-grid"><label>Transition<select data-art-field="transition">'+option('instant','Instant',rule.transition)+option('animated','Animated',rule.transition)+'</select></label><label>Animation type<select data-art-field="animation">'+transitionTypes().map(type=>option(type,type,rule.animation)).join('')+'</select></label>'+number('duration','Duration (seconds)',rule.duration/1000)+'</div></div></details>';
 }
 export function readEditorRules(root,draft){
+ const byId=new Map(draft.map(rule=>[rule.id,rule]));
  return [...root.querySelectorAll('[data-art-rule]')].map(row=>{
-  const rule={...draft.find(r=>r.id===row.dataset.artRule)};
+  const rule={...byId.get(row.dataset.artRule)};
   for(const input of row.querySelectorAll('[data-art-field]')){
    const key=input.dataset.artField;
    rule[key]=['scale','offsetX','offsetY','threshold','duration'].includes(key)?input.value.trim()===''?null:Number(input.value):input.value;

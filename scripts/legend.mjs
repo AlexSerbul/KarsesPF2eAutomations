@@ -1,3 +1,4 @@
+import {renderOblivionFallback} from './strike-fallbacks.mjs';
 import {MODULE_ID as ID} from './settings.mjs';
 import {chainMethod,chainGetter} from './wrappers.mjs';
 import {installGMRequests} from './gm-requests.mjs';
@@ -21,9 +22,10 @@ export function reduceMemoryCondition(item){
 export function installLegend(){
  const activeGM=()=>game.user.isGM&&game.users.activeGM?.id===game.user.id;
  const service=new OblivionService(),steps=new Set();let actionQueue=Promise.resolve();
- const actionRequest=installGMRequests({requestFlag:'legendRequest',replyType:'legend-result',label:'Feat action',acknowledgeReply:true,handle:(packet,user)=>{
+ const actionRequest=installGMRequests({requestFlag:'legendRequest',replyType:'legend-result',label:'Feat action',handle:(packet,user)=>{
   const task=actionQueue.catch(()=>{}).then(async()=>{
    if(packet.op==='bodyguard')return assignBodyguard(packet,user);
+   if(packet.op==='oblivion-strike')return service.enqueue(()=>service.forceStrike(packet,user));
    const actor=await fromUuid(packet.actor),source=await fromUuid(packet.source);
    const slug=packet.op==='eyes'?'eyes-that-see-eternity':packet.op==='burst'?'unstoppable-force':null;
    if(!slug||!actor?.testUserPermission(user,'OWNER')||source?.actor?.uuid!==actor.uuid||!featFor(actor,slug))throw Error('Invalid feat activation.');
@@ -31,6 +33,7 @@ export function installLegend(){
    return result?.uuid??null;
   });actionQueue=task;return task;
  }});
+ Hooks.on('renderChatMessageHTML',(message,html)=>renderOblivionFallback(message,html,actionRequest));
  const dailies=installLegendDailies(packet=>actionRequest({...packet,op:'bodyguard'},{timeout:15000}));
  const requestStep=installGMRequests({requestFlag:'legendStepRequest',replyType:'legend-step-result',label:'Immovable Object',handle:async({actor:uuid,key},user)=>{
   const actor=await fromUuid(uuid);if(!actor||!actor.testUserPermission(user,'OWNER')&&!user.isGM||!hasImmovable(actor))throw Error('Invalid Immovable Object Step request');

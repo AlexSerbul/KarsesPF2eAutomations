@@ -87,3 +87,7 @@ Advanced Token Image Settings now lives in a collapsed section inside the Appear
 Artwork rules now use compact collapsible panels. Rename a rule by clicking its name (Enter to commit, Escape to cancel); Up/Down/Delete remain visible while collapsed. Save names and edits with Update Token.
 
 Falcon Swoop readies its effect directly on the activating owner before posting the feat card. It does not request GM authority and works without an active GM.
+
+GM fallback controls on Guiding Shot and eligible Fight Through Oblivion Strike cards can resolve missed automation. Confirm the intended hit/critical hit and whether the Strike actually damaged a foe; damage-only upgrades/healing are never inferred from a hit. Controls reuse existing effect services, reject stale/consumed actions and preserve native reroll reconciliation. They do not change the attack roll or apply damage.
+
+The December 12 optimization sweep reviewed native wrappers, cast listeners, authority transport, strike transactions, token artwork updates and companion boundaries. Adapter chains reuse native continuations, unrelated messages skip transaction queues, failed template lookups can retry, and private replies wait for authenticated receipt before cleanup. Native version/provider hooks remain where needed for compatibility; no duplicate spell/fear pipeline was added to Stealth & Cover. These are fixture/source findings, not live frame-time measurements.
