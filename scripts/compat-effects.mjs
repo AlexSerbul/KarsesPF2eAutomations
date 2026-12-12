@@ -8,7 +8,7 @@ const effects={
    "name": "Effect: Bodyguard",
    "system": {
     "description": {
-     "value": "<p>Granted by @UUID[Compendium.pf2e.feats-srd.Item.Bodyguard]</p>\n<p>When the target of the origin's Taunt makes an attack roll against you, or you attempt a saving throw against an action from that target, their circumstance penalty increases to –2.</p>"
+     "value": "<p>Granted by @UUID[Compendium.pf2e.feats-srd.Item.hLchognQOno3KWr1]</p>\n<p>When the target of the origin's Taunt makes an attack roll against you, or you attempt a saving throw against an action from that target, their circumstance penalty increases to –2.</p>"
     },
     "duration": {
      "expiry": "turn-start",
@@ -322,6 +322,6 @@ const effects={
   }
  }
 };
-export const compatibilityCompendiumItems=()=>Object.values(effects).map(e=>structuredClone(e.data));
+export const compatibilityCompendiumItems=()=>Object.entries(effects).map(([key,e])=>{const data=structuredClone(e.data);if(key==='bodyguard')data.system.tokenIcon.show=false;return data;});
 export const compatibilitySources=kind=>[effects[kind].native,effects[kind].data._stats.compendiumSource];
 export async function compatibleEffect(kind){for(const uuid of compatibilitySources(kind)){const doc=await fromUuid(uuid);if(doc)return doc;}throw Error('The '+kind+' effect is unavailable; reinstall Automations.');}

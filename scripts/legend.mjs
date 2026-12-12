@@ -3,7 +3,7 @@ import {chainMethod,chainGetter} from './wrappers.mjs';
 import {installGMRequests} from './gm-requests.mjs';
 import {sourceForActor,actionDragData} from './action-shortcuts.mjs';
 import {featFor,grounded,hp,hasImmovable,legendCondition,reducedCondition} from './legend-policy.mjs';
-import {installLegendDailies,assignBodyguard} from './legend-dailies.mjs';
+import {installLegendDailies,assignBodyguard,repairLegendPresentation} from './legend-dailies.mjs';
 import {installLegendProtection,wrapLegendCheck,prepareGroundContact,immovablePatch} from './legend-protection.mjs';
 import {OblivionService,installOblivion,oblivionState,wrapOblivionDamage} from './oblivion.mjs';
 import {installEyesCounteract} from './eyes-eternity.mjs';
@@ -62,7 +62,7 @@ export function installLegend(){
   const Terrain=CONFIG.RegionBehavior?.dataModels?.modifyMovementCost;
   if(Terrain?.prototype?._getTerrainEffects)chainMethod(Terrain.prototype,'_getTerrainEffects','CONFIG.RegionBehavior.dataModels.modifyMovementCost.prototype._getTerrainEffects',wrapIgnoreTerrain,'WRAPPER');
   const actors=new Map([...game.actors,...(canvas.scene?.tokens??[]).map(t=>t.actor).filter(Boolean)].map(a=>[a.uuid,a]));
-  for(const actor of actors.values()){if(activeGM())for(const effect of actor.itemTypes?.effect??[]){const patch=immovablePatch(effect);if(patch)service.enqueue(()=>effect.update(patch));}actor.reset();}
+  for(const actor of actors.values()){if(activeGM()){service.enqueue(()=>repairLegendPresentation(actor));for(const effect of actor.itemTypes?.effect??[]){const patch=immovablePatch(effect);if(patch)service.enqueue(()=>effect.update(patch));}}actor.reset();}
  });
  const module=game.modules.get(ID);module.api={...module.api,legend:{useForActor:use,grounded,preventsForcedMovement:(actor,token)=>grounded(actor,token)}};
 }

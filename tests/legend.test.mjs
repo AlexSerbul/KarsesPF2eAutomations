@@ -2,10 +2,10 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {MODULE_ID as ID} from '../scripts/settings.mjs';
 import {LEGEND_FEATS,makeLegendEffect,EFFECT_UUID,legendCompendiumItems,grounded,legendCondition,conditionValue,counteractResult,runtimeEffect} from '../scripts/legend-policy.mjs';
-import {setEternalChoice,legendDailies,assignBodyguard,bodyguardChargeEffects,bodyguardAllies,bodyguardRow,restoreBodyguardSelection,processLegendDaily,nativeDailiesAPI,installLegendDailies} from '../scripts/legend-dailies.mjs';
+import {setEternalChoice,legendDailies,assignBodyguard,bodyguardChargeEffects,bodyguardAllies,bodyguardRow,restoreBodyguardSelection,processLegendDaily,nativeDailiesAPI,installLegendDailies,bodyguardPresentation,repairLegendPresentation} from '../scripts/legend-dailies.mjs';
 import {wrapLegendCheck,reduceCreatedCondition,reduceUpdatedCondition,tagEternalGrantSource,preventProne,prepareGroundContact,adaptImmovable} from '../scripts/legend-protection.mjs';
 import {reduceMemoryCondition,wrapOblivionDeath,wrapIgnoreTerrain,immovableStepMessage} from '../scripts/legend.mjs';
-import {OblivionService,prepareOblivionHP,oblivionState,oblivionStrikeDamage,wrapOblivionDamage} from '../scripts/oblivion.mjs';
+import {OblivionService,prepareOblivionHP,oblivionState,oblivionStrikeDamage,wrapOblivionDamage,wrapWorkbenchZeroHP,installWorkbenchOblivion,wrapWorkbenchHookOn,wrapWorkbenchHookOff} from '../scripts/oblivion.mjs';
 import {activateEyes,activateUnstoppable,applyLegendEffect,nativeFreeAction} from '../scripts/legend-actions.mjs';
 import {counteractStatistic,receiveGrant,verifiedTruesight,resolveEyesCounteract} from '../scripts/eyes-eternity.mjs';
 import {actionMacroDocuments,actionDragData} from '../scripts/action-shortcuts.mjs';
@@ -56,7 +56,7 @@ function fixture(){
 }
 test('new compendium effects have stable IDs, native immunity/proficiency rules and bounded durations',()=>{
  const docs=legendCompendiumItems();assert.equal(docs.length,5);assert.ok(docs.every(d=>d._id.length===16));
- assert.equal(makeLegendEffect('oblivion').system.rules[0].type,'all-damage');
+ assert.deepEqual(makeLegendEffect('oblivion').system.rules,[]);
  assert.equal(makeLegendEffect('cooldown').system.duration.value,10);assert.equal(makeLegendEffect('cooldown').system.duration.unit,'minutes');
  assert.equal(makeLegendEffect('eyes').system.rules.find(r=>r.key==='Sense').range,60);
 });
@@ -290,3 +290,38 @@ test('native Dailies selection follows the last successful charge, including sta
 });
 
 test('Bodyguard uses its persistent bundled effect when the installed system lacks it',async()=>{const {a,b,docs}=fixture();const {compatibilityCompendiumItems,compatibilitySources}=await import('../scripts/compat-effects.mjs');for(const data of compatibilityCompendiumItems())docs.set(data._stats.compendiumSource,data);await assignBodyguard({actor:a.uuid,charge:b.uuid},game.user);assert.equal(bodyguardChargeEffects(b,a.uuid).length,1);assert.equal(b.itemTypes.effect[0]._stats.compendiumSource,compatibilitySources('bodyguard')[1]);await assignBodyguard({actor:a.uuid,charge:b.uuid},game.user);assert.equal(b.itemTypes.effect.length,1);});
+
+test('Workbench zero-HP handling is skipped only for the protected drop, not healing, other actors or unrelated updates',()=>{
+ const {a,b}=fixture();b.itemTypes.feat=[];const seen=[],wrapped=wrapWorkbenchZeroHP(function(...args){seen.push(args);return 'native';});
+ assert.equal(wrapped(a,{'system.attributes.hp.value':0}),undefined);assert.equal(seen.length,0);
+ assert.equal(wrapped(b,{system:{attributes:{hp:{value:0}}}}),'native');
+ assert.equal(wrapped(a,{'system.attributes.hp.value':20}),'native');assert.equal(wrapped(a,{name:'Changed'}),'native');assert.equal(seen.length,3);
+ a.hasCondition=slug=>slug==='dying';assert.equal(wrapped(a,{'system.attributes.hp.value':0}),'native');
+});
+test('the known Workbench hook is adapted once without touching other listeners',()=>{
+ fixture();game.modules.set('xdy-pf2e-workbench',{active:true});const other=()=>{},original=function(){return ['autoGainDyingAtZeroHP','npcMystifyAllPhysicalMagicalItems'];};
+ const events=[{id:1,fn:other},{id:2,fn:original}];let next=3;globalThis.Hooks={events:{preUpdateActor:events},off(_name,id){const i=events.findIndex(e=>e.id===id);assert.ok(i>=0);events.splice(i,1);},on(_name,fn){events.push({id:next++,fn});}};
+ installWorkbenchOblivion();installWorkbenchOblivion();assert.equal(events.length,2);assert.equal(events[0].fn,other);assert.notEqual(events[1].fn,original);
+});
+test('Oblivion blocks all native damage application while its marker exists, including untyped damage, without invalid Immunity rules',async()=>{
+ const {a}=fixture();a.system.attributes.hp.value=0;await a.setFlag(ID,'oblivion',{active:true});await new OblivionService().synchronize(a);let called=0;
+ const wrapped=wrapOblivionDamage(async function(){called++;return this;});await wrapped.call(a,{damage:50});await wrapped.call(a,{damage:-20});assert.equal(called,0);
+ await wrapped.call(a,{damage:-20,kpaOblivionHealing:true});assert.equal(called,1);assert.deepEqual(a.itemTypes.effect[0].system.rules,[]);
+ a.flags[ID].oblivion.active=false;await wrapped.call(a,{damage:50});assert.equal(called,2);
+});
+test('legacy invalid immunity is repaired and Wounded increases by one with native additive increaseCondition semantics',async()=>{
+ const {a}=fixture(),service=new OblivionService();a.system.attributes.hp.value=0;await a.setFlag(ID,'oblivion',{active:true});await service.synchronize(a);const effect=a.itemTypes.effect[0];effect.system.rules=[{key:'Immunity',type:'all-damage'}];await service.synchronize(a);assert.deepEqual(effect.system.rules,[]);
+ const native=a.increaseCondition;a.increaseCondition=async(slug,options={})=>{const current=a.getCondition(slug);if(current)return current.update({'system.value.value':current.value+(options.value??1)});return native(slug,options);};
+ await service.endTurn(a,'one');await service.endTurn(a,'two');assert.equal(conditionValue(a,'wounded'),2);assert.equal(oblivionState(a).active,true);
+});
+test('Bodyguard and Eternal Legend keep effect-list artwork while hiding token icons, repairing only the broken Granted by link',async()=>{
+ const {a,b,docs}=fixture();const {compatibilityCompendiumItems}=await import('../scripts/compat-effects.mjs');for(const data of compatibilityCompendiumItems())docs.set(data._stats.compendiumSource,data);
+ await assignBodyguard({actor:a.uuid,charge:b.uuid},game.user);const charge=b.itemTypes.effect[0];assert.equal(charge.system.tokenIcon.show,false);assert.ok(charge.img);assert.ok(charge.system.description.value.includes('@UUID['+a.itemTypes.feat.find(f=>f.slug==='bodyguard').uuid+']'));
+ await setEternalChoice(a,'clumsy');const eternal=a.itemTypes.effect[0];assert.equal(eternal.system.tokenIcon.show,false);assert.equal(eternal.img,'icons/svg/upgrade.svg');eternal.img='icons/svg/aura.svg';eternal.system.tokenIcon.show=true;await repairLegendPresentation(a);assert.equal(eternal.system.tokenIcon.show,false);assert.equal(eternal.img,'icons/svg/upgrade.svg');
+ const patch=bodyguardPresentation({img:'custom.webp',system:{description:{value:'Custom description'}}},a);assert.equal(patch.img,undefined);assert.equal(patch['system.description.value'],undefined);
+});
+
+test('Workbench settings can remove and re-register the adapted callback without duplicate listeners',()=>{
+ const entries=[],on=wrapWorkbenchHookOn((event,fn)=>{entries.push({event,fn});return entries.length;}),off=wrapWorkbenchHookOff((event,fn)=>{const i=entries.findIndex(e=>e.event===event&&e.fn===fn);assert.ok(i>=0);entries.splice(i,1);});
+ const original=function(){return ['autoGainDyingAtZeroHP','npcMystifyAllPhysicalMagicalItems'];};on('preUpdateActor',original);const adapted=entries[0].fn;assert.notEqual(adapted,original);off('preUpdateActor',original);assert.equal(entries.length,0);on('preUpdateActor',original);assert.equal(entries.length,1);assert.equal(entries[0].fn,adapted);
+});

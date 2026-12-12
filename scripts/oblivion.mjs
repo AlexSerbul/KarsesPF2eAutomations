@@ -1,13 +1,15 @@
 import {MODULE_ID as ID} from './settings.mjs';
 import {featFor,effectFor,EFFECT_UUID,runtimeEffect,hp,conditionValue} from './legend-policy.mjs';
 import {updateValue,writeValue} from './legend-protection.mjs';
+import {chainMethod} from './wrappers.mjs';
+export const oblivionDrop=(actor,change)=>hp(actor)>0&&updateValue(change,'system.attributes.hp.value')===0&&!!featFor(actor,'fight-through-oblivion')&&!actor.hasCondition?.('dying');
 export const oblivionState=actor=>actor?.getFlag?.(ID,'oblivion')??{};
 export function prepareOblivionHP(actor,change,options={}){
  if(options.damageUndo||options.kpaOblivionHealing)return;
  const next=updateValue(change,'system.attributes.hp.value');if(!Number.isFinite(next))return;
  const state=oblivionState(actor);
  if(state.active&&hp(actor)===0&&next>0){writeValue(change,'system.attributes.hp.value',0);return;}
- if(hp(actor)>0&&next===0&&featFor(actor,'fight-through-oblivion')&&!actor.hasCondition?.('dying')){
+ if(oblivionDrop(actor,change)){
   writeValue(change,'flags.'+ID+'.oblivion',{active:true,generation:foundry.utils.randomID(),wounded:conditionValue(actor,'wounded'),turn:null,existingConditions:(actor.itemTypes?.condition??[]).map(c=>c.id)});
  }
 }
@@ -22,6 +24,7 @@ export class OblivionService {
   let state=oblivionState(actor);const effect=effectFor(actor,'oblivion');
   if(state.active&&!featFor(actor,'fight-through-oblivion')){await actor.setFlag(ID,'oblivion',{...state,active:false});state=oblivionState(actor);}
   if(state.active&&hp(actor)===0&&!effect){const template=await fromUuid(EFFECT_UUID('oblivion'));if(!template)throw Error('Fight Through Oblivion effect unavailable');await actor.createEmbeddedDocuments('Item',[runtimeEffect(template,actor)]);}
+  if(effect&&(effect.system.rules??[]).some(r=>r.key==='Immunity'&&r.type==='all-damage'))await effect.update({'system.rules':[]});
   if(state.active&&hp(actor)>0){await actor.setFlag(ID,'oblivion',{...state,active:false});}
   if((!oblivionState(actor).active||hp(actor)>0)&&effect)await actor.deleteEmbeddedDocuments('Item',[effect.id]);
  }
@@ -29,7 +32,7 @@ export class OblivionService {
   const state=oblivionState(actor);if(!state.active||hp(actor)!==0||state.turn===key)return;
   const wounded=conditionValue(actor,'wounded')+1;
   await actor.setFlag(ID,'oblivion',{...state,turn:key,wounded,active:wounded<4});
-  if(wounded<4){await actor.increaseCondition('wounded',{value:wounded});return;}
+  if(wounded<4){const current=actor.getCondition('wounded');if(current)await current.update({'system.value.value':wounded});else await actor.increaseCondition('wounded',{value:wounded});return;}
   const effect=effectFor(actor,'oblivion');if(effect)await actor.deleteEmbeddedDocuments('Item',[effect.id]);
   for(const c of [...(actor.itemTypes?.condition??[])].filter(c=>c.slug==='wounded'))await actor.deleteEmbeddedDocuments('Item',[c.id]);
   await actor.increaseCondition('unconscious');await actor.increaseCondition('dying',{value:1});
@@ -59,12 +62,39 @@ export function installOblivion(service,activeGM){
   const previous=combat.previous;if(previous?.combatantId){const c=combat.combatants.get(previous.combatantId);if(c?.actor)return service.enqueue(()=>service.endTurn(c.actor,combat.id+':'+previous.round+':'+previous.turn));}
  });
  Hooks.on('deleteItem',item=>{if(activeGM()&&item.actor&&item.getFlag?.(ID,'legendEffect')==='oblivion'&&oblivionState(item.actor).active)return service.enqueue(()=>item.actor.setFlag(ID,'oblivion',{...oblivionState(item.actor),active:false,manuallyEnded:true}));if(activeGM()&&item.actor&&item.type==='feat'&&(item.slug==='fight-through-oblivion'||String(item.sourceId??'').endsWith('.fwdnRUW6TVwjiAoq')))return service.enqueue(()=>service.synchronize(item.actor));});
- Hooks.once('ready',()=>{if(activeGM())for(const actor of game.actors)if(oblivionState(actor).active)service.enqueue(()=>service.synchronize(actor));});
+ Hooks.once('ready',()=>{installWorkbenchOblivion();if(activeGM())for(const actor of game.actors)if(oblivionState(actor).active)service.enqueue(()=>service.synchronize(actor));});
 }
 export function wrapOblivionDamage(original){
  return async function(args){
   const amount=typeof args?.damage==='number'?args.damage:args?.damage?.total;
-  if(featFor(this,'fight-through-oblivion')&&oblivionState(this).active&&!args?.kpaOblivionHealing&&Number.isFinite(amount)&&(amount<0||amount>0&&!effectFor(this,'oblivion'))){ui.notifications.info(amount<0?'Fight Through Oblivion prevents this healing.':'Fight Through Oblivion grants damage immunity.');return this;}
+  if(featFor(this,'fight-through-oblivion')&&oblivionState(this).active&&hp(this)===0&&!args?.kpaOblivionHealing&&Number.isFinite(amount)&&amount!==0){ui.notifications.info(amount<0?'Fight Through Oblivion prevents this healing.':'Fight Through Oblivion grants damage immunity.');return this;}
   return original.call(this,args);
  };
+}
+/** Workbench 6.28's HP hook has no feat opt-out. Skip only that known hook for a protected drop. */
+export function wrapWorkbenchZeroHP(original){return function(actor,change,...args){
+ const next=updateValue(change,'system.attributes.hp.value');
+ if(oblivionDrop(actor,change)||next===0&&hp(actor)===0&&oblivionState(actor).active&&featFor(actor,'fight-through-oblivion'))return;
+ return original.call(this,actor,change,...args);
+};}
+const workbenchAdapters=new WeakSet(),workbenchHooks=new WeakMap();
+function adaptedWorkbenchHook(fn){
+ if(typeof fn!=='function'||workbenchAdapters.has(fn))return fn;
+ if(workbenchHooks.has(fn))return workbenchHooks.get(fn);
+ const source=Function.prototype.toString.call(fn);
+ if(!source.includes('autoGainDyingAtZeroHP')||!source.includes('npcMystifyAllPhysicalMagicalItems'))return fn;
+ const wrapped=wrapWorkbenchZeroHP(fn);workbenchAdapters.add(wrapped);workbenchHooks.set(fn,wrapped);return wrapped;
+}
+export const wrapWorkbenchHookOn=original=>function(hook,fn,...args){return original.call(this,hook,hook==='preUpdateActor'?adaptedWorkbenchHook(fn):fn,...args);};
+export const wrapWorkbenchHookOff=original=>function(hook,fn,...args){return original.call(this,hook,hook==='preUpdateActor'&&typeof fn==='function'?(workbenchHooks.get(fn)??fn):fn,...args);};
+export function installWorkbenchOblivion(){
+ if(!game.modules?.get('xdy-pf2e-workbench')?.active)return;
+ // Keep Workbench's settings-driven on/off calls paired with the same callback.
+ chainMethod(Hooks,'on','Hooks.on',wrapWorkbenchHookOn,'WRAPPER');
+ chainMethod(Hooks,'off','Hooks.off',wrapWorkbenchHookOff,'WRAPPER');
+ // Preserve every other hook and all ordinary Workbench dying/healing behavior.
+ for(const entry of [...(Hooks.events?.preUpdateActor??[])]){
+  const fn=entry.fn,wrapped=adaptedWorkbenchHook(fn);if(wrapped===fn||entry.id===undefined)continue;
+  Hooks.off('preUpdateActor',entry.id);Hooks.on('preUpdateActor',wrapped);
+ }
 }

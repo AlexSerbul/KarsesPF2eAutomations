@@ -1,3 +1,12 @@
+## 1.3.3 — 2026-12-12
+
+- Guiding Shot activation now readies the next ranged Strike without selecting a weapon/target or opening an attack picker. Melee, formula previews and cancelled prompts preserve readiness; the next completed ranged Strike carries the original transaction and reroll context.
+- Preserve the native source-check context when rolling damage, so actual damage application enables Fortunate Blow/Targeting Strike. The target marker names its available upgrades; fortune remains conditional on damage and is consumed by the next other attacker.
+- Remove the invalid all-damage Immunity rule from Fight Through Oblivion and repair existing active markers. Enforce all damage and ordinary-healing immunity at native damage application even while the marker exists.
+- Skip only PF2e Workbench’s known zero-HP hook for a legitimate protected drop, preventing its automatic Dying/Unconscious cascade without deleting unrelated condition sources. Increment Wounded exactly once at turn end with native additive condition semantics.
+- Hide Bodyguard/Eternal Legend token overlay icons, retain effect-list artwork, and repair the Bodyguard Granted by link to the guardian’s owned feat. Preserve unrelated descriptions and custom artwork.
+- Validation: 191 automated tests, syntax checks and native compiled-compendium round trips/package build. No live-world acceptance claim.
+
 ## 1.3.2 — 2026-12-12
 
 - Fix Fight Through Oblivion’s death getter to always chain through libWrapper, preventing automatic unregistration and interrupted actor preparation/NaN character sheets.

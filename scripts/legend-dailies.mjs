@@ -3,6 +3,20 @@ import {escapeHTML} from './ui.mjs';
 import {featFor,CONDITION_CHOICES,effectFor,isEffect,EFFECT_UUID,runtimeEffect} from './legend-policy.mjs';
 import {compatibleEffect,compatibilitySources} from './compat-effects.mjs';
 const sourceId=i=>i.sourceId??i._stats?.compendiumSource;
+const BODYGUARD_IMAGE='icons/skills/melee/shield-block-bash-yellow.webp';
+export function bodyguardPresentation(effect,guardian){
+ const patch={'system.tokenIcon.show':false};
+ if(!effect.img||effect.img==='icons/svg/aura.svg')patch.img=BODYGUARD_IMAGE;
+ const feat=featFor(guardian,'bodyguard'),text=effect.system?.description?.value;
+ if(text&&feat?.uuid){const next=text.replace(/@UUID\[Compendium\.pf2e\.feats-srd\.Item\.(?:Bodyguard|hLchognQOno3KWr1)\]/g,'@UUID['+feat.uuid+']');if(next!==text)patch['system.description.value']=next;}
+ return patch;
+}
+export async function repairLegendPresentation(actor){
+ for(const effect of actor.itemTypes?.effect??[]){
+  if(isEffect(effect,'eternal')){const patch={'system.tokenIcon.show':false};if(!effect.img||effect.img==='icons/svg/aura.svg')patch.img='icons/svg/upgrade.svg';if(effect.system?.tokenIcon?.show!==false||patch.img)await effect.update(patch);}
+  if(compatibilitySources('bodyguard').includes(sourceId(effect))){const uuid=effect.system?.context?.origin?.actor,guardian=uuid?await fromUuid(uuid):null;const patch=bodyguardPresentation(effect,guardian);if(effect.system?.tokenIcon?.show!==false||Object.keys(patch).length>1)await effect.update(patch);}
+ }
+}
 export function bodyguardChargeEffects(actor,guardian){return (actor?.itemTypes?.effect??[]).filter(e=>compatibilitySources('bodyguard').includes(sourceId(e))&&e.system?.context?.origin?.actor===guardian);}
 export function bodyguardAllies(actor){
  if(!actor)return [];
@@ -18,9 +32,10 @@ export async function assignBodyguard({actor:uuid,charge},user){
  // Create/refresh the valid new charge before removing the old one. Failed creation must not erase protection.
  const previous=await fromUuid(actor.getFlag(ID,'bodyguardCharge'));
  const source=actor.getActiveTokens?.(true,true)?.[0];
- const data=runtimeEffect(template,actor,{source});data.system.context.origin.item=featFor(actor,'bodyguard').uuid;
+ const data=runtimeEffect(template,actor,{source});data.system.context.origin.item=featFor(actor,'bodyguard').uuid;data.system.tokenIcon={show:false};
+ const presentation=bodyguardPresentation(data,actor);if(presentation['system.description.value'])data.system.description.value=presentation['system.description.value'];if(presentation.img)data.img=presentation.img;
  let effect=existing[0];
- if(effect)await effect.update({'system.start':data.system.start,'system.context':data.system.context});
+ if(effect)await effect.update({'system.start':data.system.start,'system.context':data.system.context,...bodyguardPresentation(effect,actor)});
  else [effect]=await target.createEmbeddedDocuments('Item',[data]);
  if(!effect)throw Error('The Bodyguard charge effect could not be created.');
  const actors=new Map([...(game.actors??[]),...(canvas.scene?.tokens??[]).map(t=>t.actor).filter(Boolean),target,...(previous?[previous]:[])].map(a=>[a.uuid,a]));

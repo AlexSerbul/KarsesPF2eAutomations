@@ -14,3 +14,5 @@ Daily integration uses the public PF2e Dailies API when installed; action contro
 Validation uses native-source API review, fixture tests, syntax checks and compiled-compendium round trips. This is not a live-world acceptance test.
 
 Daily failures are reported explicitly without leaving the Accept operation pending. Other daily routines can finish; the failed routine adds no success entry. After restoring the GM connection, the existing Bodyguard change-charge action can retry the assignment. Creating a new charge succeeds before old protection is removed. Feat-action replies use authenticated receipt acknowledgement and bounded cleanup, while native actor/token permissions remain unchanged.
+
+Bodyguard and Eternal Legend have effect-list icons and hide their token overlay icons; reload repairs existing generated markers and Bodyguard’s Granted by link. Fight Through Oblivion uses native damage-application interception (including untyped damage) and a scoped adapter for Workbench’s known zero-HP callback. It never deletes unrelated Sleep/Unconscious sources. Existing Dying from the previously broken workflow is not automatically removed.
