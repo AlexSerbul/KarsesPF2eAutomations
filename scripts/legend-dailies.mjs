@@ -7,8 +7,8 @@ const BODYGUARD_IMAGE='icons/skills/melee/shield-block-bash-yellow.webp';
 export function bodyguardPresentation(effect,guardian){
  const patch={'system.tokenIcon.show':false};
  if(!effect.img||effect.img==='icons/svg/aura.svg')patch.img=BODYGUARD_IMAGE;
- const feat=featFor(guardian,'bodyguard'),text=effect.system?.description?.value;
- if(text&&feat?.uuid){const next=text.replace(/@UUID\[Compendium\.pf2e\.feats-srd\.Item\.(?:Bodyguard|hLchognQOno3KWr1)\]/g,'@UUID['+feat.uuid+']');if(next!==text)patch['system.description.value']=next;}
+ const text=effect.system?.description?.value;
+ if(text&&guardian?.uuid){const next=text.replace(/(Granted by\s+)(?:@UUID\[[^\]]+\](?:\{[^}]*\})?|your guardian)/i,(_match,prefix)=>prefix+'@UUID['+guardian.uuid+']');if(next!==text)patch['system.description.value']=next;}
  return patch;
 }
 export async function repairLegendPresentation(actor){

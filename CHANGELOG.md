@@ -1,3 +1,9 @@
+## 1.3.5 — 2026-12-12
+
+- Bodyguard’s Granted by link now opens the guardian actor’s sheet. Repair earlier compendium/owned-feat links on reload while preserving unrelated description links and custom artwork.
+- Includes the collapsed inline Appearance editor from 1.3.4.
+- Validation: 192 automated tests, syntax checks and native-compendium/package build; no live Foundry UI claim.
+
 ## 1.3.4 — 2026-12-12
 
 - Move Advanced Token Image Settings into a collapsed section inside Appearance. Select the actual tab body rather than its navigation link, fixing the wrapped/broken token navigation.

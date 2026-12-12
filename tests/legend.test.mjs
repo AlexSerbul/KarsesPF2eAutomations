@@ -316,7 +316,7 @@ test('legacy invalid immunity is repaired and Wounded increases by one with nati
 });
 test('Bodyguard and Eternal Legend keep effect-list artwork while hiding token icons, repairing only the broken Granted by link',async()=>{
  const {a,b,docs}=fixture();const {compatibilityCompendiumItems}=await import('../scripts/compat-effects.mjs');for(const data of compatibilityCompendiumItems())docs.set(data._stats.compendiumSource,data);
- await assignBodyguard({actor:a.uuid,charge:b.uuid},game.user);const charge=b.itemTypes.effect[0];assert.equal(charge.system.tokenIcon.show,false);assert.ok(charge.img);assert.ok(charge.system.description.value.includes('@UUID['+a.itemTypes.feat.find(f=>f.slug==='bodyguard').uuid+']'));
+ await assignBodyguard({actor:a.uuid,charge:b.uuid},game.user);const charge=b.itemTypes.effect[0];assert.equal(charge.system.tokenIcon.show,false);assert.ok(charge.img);assert.ok(charge.system.description.value.includes('@UUID['+a.uuid+']'));
  await setEternalChoice(a,'clumsy');const eternal=a.itemTypes.effect[0];assert.equal(eternal.system.tokenIcon.show,false);assert.equal(eternal.img,'icons/svg/upgrade.svg');eternal.img='icons/svg/aura.svg';eternal.system.tokenIcon.show=true;await repairLegendPresentation(a);assert.equal(eternal.system.tokenIcon.show,false);assert.equal(eternal.img,'icons/svg/upgrade.svg');
  const patch=bodyguardPresentation({img:'custom.webp',system:{description:{value:'Custom description'}}},a);assert.equal(patch.img,undefined);assert.equal(patch['system.description.value'],undefined);
 });
@@ -324,4 +324,10 @@ test('Bodyguard and Eternal Legend keep effect-list artwork while hiding token i
 test('Workbench settings can remove and re-register the adapted callback without duplicate listeners',()=>{
  const entries=[],on=wrapWorkbenchHookOn((event,fn)=>{entries.push({event,fn});return entries.length;}),off=wrapWorkbenchHookOff((event,fn)=>{const i=entries.findIndex(e=>e.event===event&&e.fn===fn);assert.ok(i>=0);entries.splice(i,1);});
  const original=function(){return ['autoGainDyingAtZeroHP','npcMystifyAllPhysicalMagicalItems'];};on('preUpdateActor',original);const adapted=entries[0].fn;assert.notEqual(adapted,original);off('preUpdateActor',original);assert.equal(entries.length,0);on('preUpdateActor',original);assert.equal(entries.length,1);assert.equal(entries[0].fn,adapted);
+});
+
+test('Bodyguard Granted by links open the guardian actor, migrating owned-feat links without changing other references',()=>{
+ const {a}=fixture(),feat=a.itemTypes.feat.find(f=>f.slug==='bodyguard');const text='<p>Granted by @UUID['+feat.uuid+']{Bodyguard}</p><p>Other: @UUID[Item.custom]</p>';
+ const patch=bodyguardPresentation({img:'custom.webp',system:{description:{value:text}}},a);assert.equal(patch['system.description.value'],'<p>Granted by @UUID['+a.uuid+']</p><p>Other: @UUID[Item.custom]</p>');
+ assert.equal(bodyguardPresentation({img:'custom.webp',system:{description:{value:patch['system.description.value']}}},a)['system.description.value'],undefined);
 });
