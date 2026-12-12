@@ -85,3 +85,5 @@ Bodyguard and Eternal Legend retain artwork in the actor effect list but hide th
 Advanced Token Image Settings now lives in a collapsed section inside the Appearance tab. Edit inline and save with Update Token; no extra tab or editor popup is added.
 
 Artwork rules now use compact collapsible panels. Rename a rule by clicking its name (Enter to commit, Escape to cancel); Up/Down/Delete remain visible while collapsed. Save names and edits with Update Token.
+
+Falcon Swoop readies its effect directly on the activating owner before posting the feat card. It does not request GM authority and works without an active GM.

@@ -1,3 +1,9 @@
+## 1.3.7 — 2026-12-12
+
+- Apply Falcon Swoop on the activating owner before posting its native feat card, without waiting for any delegated chat-card handling or requesting GM authority. Record the activating user on the effect.
+- Preserve preview/reference exclusions and concurrent activation deduplication.
+- Validation: 197 automated tests, syntax checks and native-compendium/package build; includes non-GM activation with no active GM. No live multiplayer acceptance claim.
+
 ## 1.3.6 — 2026-12-12
 
 - Compact each token artwork rule into its own collapsible panel, keeping the name and Up/Down/Delete controls visible. Existing rules start collapsed; newly added rules open for editing. Preserve expansion during reordering and image selection.

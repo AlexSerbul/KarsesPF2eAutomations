@@ -12,7 +12,8 @@ export async function useFalconForActor(actor){
  const task=(async()=>{
   const existing=falconEffects(actual);if(existing.length)return existing[0];
   const template=await fromUuid(falconEffectUUID);if(!template)throw Error('Falcon Swoop effect unavailable; reinstall the module.');
-  const [effect]=await actual.createEmbeddedDocuments('Item',[falconEffectData(template,source)]);
+  const data=falconEffectData(template,source);data.flags??={};data.flags[ID]={...data.flags[ID],falconActivatedBy:game.user.id};
+  const [effect]=await actual.createEmbeddedDocuments('Item',[data]);
   ui.notifications.info('Falcon Swoop ready: Fly, then make your Strike during the movement.');
   return effect;
  })();
