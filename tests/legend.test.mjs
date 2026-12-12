@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {MODULE_ID as ID} from '../scripts/settings.mjs';
 import {LEGEND_FEATS,makeLegendEffect,EFFECT_UUID,legendCompendiumItems,grounded,legendCondition,conditionValue,counteractResult,runtimeEffect} from '../scripts/legend-policy.mjs';
-import {setEternalChoice,legendDailies,assignBodyguard,bodyguardChargeEffects,bodyguardAllies,nativeDailiesAPI,installLegendDailies} from '../scripts/legend-dailies.mjs';
+import {setEternalChoice,legendDailies,assignBodyguard,bodyguardChargeEffects,bodyguardAllies,bodyguardRow,restoreBodyguardSelection,processLegendDaily,nativeDailiesAPI,installLegendDailies} from '../scripts/legend-dailies.mjs';
 import {wrapLegendCheck,reduceCreatedCondition,reduceUpdatedCondition,tagEternalGrantSource,preventProne,prepareGroundContact,adaptImmovable} from '../scripts/legend-protection.mjs';
 import {reduceMemoryCondition,wrapOblivionDeath,wrapIgnoreTerrain} from '../scripts/legend.mjs';
 import {OblivionService,prepareOblivionHP,oblivionState,oblivionStrikeDamage,wrapOblivionDamage} from '../scripts/oblivion.mjs';
@@ -44,11 +44,12 @@ function fixture(){
  const gm={id:'gm',isGM:true,active:true},owner={id:'owner',isGM:false,active:true},users=[gm,owner];users.activeGM=gm;users.get=id=>users.find(u=>u.id===id);
  globalThis.game={user:gm,users,actors:[a,b,c],messages,time:{worldTime:50},combat:{started:true,combatant:{initiative:20}},pf2e:{settings:{variants:{pwol:{enabled:false}}},actions:new Map()},modules:new Map([[ID,{api:{}}]])};
  class NativeAction{constructor(data){Object.assign(this,data);}async use(options){cards.push({cost:this.cost,slug:this.slug,actors:options.actors.map(a=>a.uuid)});}}
+ game.actors.party={members:[a,b,c]};
  game.pf2e.actions.set('step',new NativeAction({cost:1,name:'Step',description:'Step',slug:'step'}));game.pf2e.actions.set('stride',new NativeAction({cost:1,name:'Stride',description:'Stride',slug:'stride'}));
  globalThis.canvas={ready:true,scene,tokens:{controlled:[{document:a.token}]},perception:{update(){}}};
  globalThis.fromUuid=async uuid=>docs.get(uuid)??Object.keys({eternal:1,eyes:1,stance:1,cooldown:1,oblivion:1}).map(makeLegendEffect).find(t=>t._stats.compendiumSource===uuid);
  globalThis.foundry={utils:{randomID:()=>('random'+(++number))},applications:{api:{DialogV2:{confirm:async()=>true,wait:async()=>true}}}};
- globalThis.ui={notifications:{info:m=>notices.push(m),warn:m=>notices.push(m)}};
+ globalThis.ui={notifications:{info:m=>notices.push(m),warn:m=>notices.push(m),error:m=>notices.push(m)}};
  globalThis.ChatMessage={getSpeaker:({actor})=>({actor:actor.id}),create:async data=>{const m={...data,id:'msg'+(++number),author:gm,getFlag:(id,key)=>m.flags?.[id]?.[key],setFlag:async(id,key,value)=>set(m,'flags.'+id+'.'+key,structuredClone(value)),update:async patch=>Object.assign(m,patch)};messages.set(m.id,m);return m;}};
  globalThis.Roll=class {constructor(formula){this.formula=formula;this.total=48;}async evaluate(){return this;}async toMessage(data){cards.push({formula:this.formula,...data});}};
  return {a,b,c,docs,cards,messages,document,notices,gm};
@@ -120,7 +121,7 @@ test('Bodyguard dailies reuse the native effect and replace only this guardianâ€
  const effect=bodyguardChargeEffects(b,a.uuid)[0];assert.equal(effect.system.context.origin.actor,a.uuid);assert.equal(effect.system.rules[0].key,'EphemeralEffect');
  await assignBodyguard({actor:a.uuid,charge:b.uuid},game.user);assert.equal(bodyguardChargeEffects(b,a.uuid).length,1);
  await assignBodyguard({actor:a.uuid,charge:c.uuid},game.user);assert.equal(bodyguardChargeEffects(b,a.uuid).length,0);assert.equal(bodyguardChargeEffects(c,a.uuid).length,1);
- await assert.rejects(assignBodyguard({actor:a.uuid,charge:a.uuid},game.user),/valid ally/);
+ await assert.rejects(assignBodyguard({actor:a.uuid,charge:a.uuid},game.user),/active party/);
 });
 test('daily adapter uses the public two-routine Dailies schema and distinct ally selections',()=>{
  const {a,b}=fixture();const d=legendDailies(()=>{});assert.equal(d.length,2);assert.ok(d.every(x=>x.key.startsWith(ID+'.')&&typeof x.rows==='function'&&typeof x.process==='function'));
@@ -215,7 +216,7 @@ test('all five activated features share persistent HUD shortcut commands and che
 test('daily integration uses the documented game.dailies API and registers only when ready',()=>{
  fixture();const previous=globalThis.Hooks;let ready,calls=0;
  game.dailies={api:{registerCustomDailies(rows){calls++;assert.equal(rows.length,2);}}};
- globalThis.Hooks={once:(name,fn)=>{assert.equal(name,'ready');ready=fn;}};
+ globalThis.Hooks={on(){},once:(name,fn)=>{assert.equal(name,'ready');ready=fn;}};
  try{assert.equal(nativeDailiesAPI(),game.dailies.api);installLegendDailies(async()=>{});assert.equal(calls,0);ready();ready();assert.equal(calls,1);}finally{globalThis.Hooks=previous;}
 });
 test('Truesight counteract resolves once and a kept failed reroll revokes its prior perception grant',async()=>{
@@ -225,4 +226,48 @@ test('Truesight counteract resolves once and a kept failed reroll revokes its pr
  const first=await make('first',2);await resolveEyesCounteract(first);await resolveEyesCounteract(first);
  let grants=[...messages.values()].filter(m=>m.getFlag(ID,'truesightGrant'));assert.equal(grants.length,1);assert.equal(grants[0].getFlag(ID,'truesightGrant').success,true);
  const reroll=await make('reroll',0);await resolveEyesCounteract(reroll);grants=[...messages.values()].filter(m=>m.getFlag(ID,'truesightGrant'));assert.equal(grants.length,2);assert.equal(grants[1].getFlag(ID,'truesightGrant').success,false);
+});
+
+test('Bodyguard lists only the native active party: no world allies, other parties, scene duplicates, self or synthetic self',()=>{
+ const {a,b,c}=fixture();game.actors.party.members=[a,b,b,{...a,uuid:'Scene.scene.Token.a.Actor.a'}];assert.deepEqual(bodyguardAllies(a).map(a=>a.uuid),[b.uuid]);
+ b.testUserPermission=()=>false;assert.deepEqual(bodyguardAllies(a).map(a=>a.uuid),[b.uuid],'party membership does not require Observer ownership of the charge');
+ assert.ok(game.actors.includes(c));game.actors.party=null;assert.deepEqual(bodyguardAllies(a),[]);assert.equal(legendDailies(()=>{})[0].condition(a),false);
+});
+test('Bodyguard rejects a charge outside the active party on GM before changing existing effects',async()=>{
+ const {a,b,c}=fixture();game.actors.party.members=[a,b];await assert.rejects(assignBodyguard({actor:a.uuid,charge:c.uuid},game.user),/active party/);assert.equal(b.itemTypes.effect.length,0);assert.equal(c.itemTypes.effect.length,0);
+});
+test('accepting Bodyguard Dailies applies the native charge and settles its async routine with one success message',async()=>{
+ const {a,b,docs}=fixture();docs.set('Compendium.pf2e.feat-effects.Item.6QFg5v5iW4I3rcAm',{type:'effect',_stats:{compendiumSource:'Compendium.pf2e.feat-effects.Item.6QFg5v5iW4I3rcAm'},system:{rules:[],duration:{value:1,unit:'days'}}});
+ const messages=[],daily=legendDailies(packet=>assignBodyguard(packet,game.user))[0];let disabled=true;
+ await Promise.all([daily.process({actor:a,rows:{charge:b.uuid},messages:{add:(group,data)=>messages.push({group,...data})}})]);disabled=false;
+ assert.equal(disabled,false);assert.equal(bodyguardChargeEffects(b,a.uuid).length,1);assert.equal(a.getFlag(ID,'bodyguardCharge'),b.uuid);assert.deepEqual(messages,[{group:'routine',label:'Bodyguard',selected:b.name}]);
+});
+test('a rejected async daily no longer strands Accept; report failure without a false success entry',async()=>{
+ const {a,b,notices}=fixture(),notes=[],success=[];const previous=console.error;console.error=()=>{};
+ try{const daily=legendDailies(async()=>{throw Error('GM unavailable');})[0];await daily.process({actor:a,rows:{charge:b.uuid},messages:{add:(_,data)=>success.push(data),addRaw:text=>notes.push(text)}});assert.equal(success.length,0);assert.ok(notices.some(m=>m.includes('GM unavailable')));assert.ok(notes[0].includes('preparation failed'));}finally{console.error=previous;}
+});
+test('failed charge creation preserves the previous charge and its saved identity',async()=>{
+ const {a,b,c,docs}=fixture();docs.set('Compendium.pf2e.feat-effects.Item.6QFg5v5iW4I3rcAm',{type:'effect',_stats:{compendiumSource:'Compendium.pf2e.feat-effects.Item.6QFg5v5iW4I3rcAm'},system:{rules:[],duration:{value:1,unit:'days'}}});
+ await assignBodyguard({actor:a.uuid,charge:b.uuid},game.user);c.createEmbeddedDocuments=async()=>{throw Error('Document creation failed');};await assert.rejects(assignBodyguard({actor:a.uuid,charge:c.uuid},game.user),/creation failed/);assert.equal(bodyguardChargeEffects(b,a.uuid).length,1);assert.equal(a.getFlag(ID,'bodyguardCharge'),b.uuid);
+});
+
+test('a missing native Bodyguard effect reports its actual error and settles Dailies instead of rejecting Accept',async()=>{
+ const {a,b,notices}=fixture(),previous=console.error;console.error=()=>{};let successful=0;
+ try{await legendDailies(packet=>assignBodyguard(packet,game.user))[0].process({actor:a,rows:{charge:b.uuid},messages:{add:()=>successful++}});assert.equal(successful,0);assert.ok(notices.some(text=>text.includes('Native Bodyguard effect unavailable')));assert.equal(b.itemTypes.effect.length,0);}finally{console.error=previous;}
+});
+test('even an unresolved preparation operation is bounded and cannot keep Accept disabled indefinitely',async()=>{
+ const {notices}=fixture(),previous=console.error;console.error=()=>{};
+ try{await processLegendDaily('Bodyguard',{addRaw(){}},()=>new Promise(()=>{}),{timeout:5});assert.ok(notices.some(text=>text.includes('Could not confirm preparation')));}finally{console.error=previous;}
+});
+
+test('the previous charge is remembered across daily preparation and expiry, with a safe default if it leaves the party',async()=>{
+ const {a,b,c}=fixture();await a.setFlag(ID,'bodyguardCharge',c.uuid);a.itemTypes.effect=[];
+ let row=bodyguardRow(a);assert.equal(row.save,true);assert.equal(row.options[0].value,c.uuid);assert.ok(row.options.every(o=>o.value!==a.uuid));
+ game.actors.party.members=[a,b];row=bodyguardRow(a);assert.deepEqual(row.options.map(o=>o.value),[b.uuid]);assert.equal(a.getFlag(ID,'bodyguardCharge'),c.uuid,'listing does not erase the stored identity');
+});
+test('native Dailies selection follows the last successful charge, including standalone changes, without touching other rows',async()=>{
+ const {a,b,c}=fixture();await a.setFlag(ID,'bodyguardCharge',c.uuid);
+ const select={dataset:{daily:'module.'+ID+'.bodyguard'},options:[{value:b.uuid},{value:c.uuid}],value:b.uuid},other={dataset:{daily:'some-other-daily'},options:[{value:b.uuid},{value:c.uuid}],value:b.uuid};
+ const root={querySelectorAll:()=>[select,other]};restoreBodyguardSelection({actor:a},root);assert.equal(select.value,c.uuid);assert.equal(other.value,b.uuid);
+ game.actors.party.members=[a,b];select.value=b.uuid;restoreBodyguardSelection({actor:a},root);assert.equal(select.value,b.uuid,'removed charges are not forced into the selector');
 });

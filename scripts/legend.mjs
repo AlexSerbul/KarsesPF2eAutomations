@@ -20,7 +20,7 @@ export function reduceMemoryCondition(item){
 export function installLegend(){
  const activeGM=()=>game.user.isGM&&game.users.activeGM?.id===game.user.id;
  const service=new OblivionService(),steps=new Set();let actionQueue=Promise.resolve();
- const actionRequest=installGMRequests({requestFlag:'legendRequest',replyType:'legend-result',label:'Feat action',handle:(packet,user)=>{
+ const actionRequest=installGMRequests({requestFlag:'legendRequest',replyType:'legend-result',label:'Feat action',acknowledgeReply:true,handle:(packet,user)=>{
   const task=actionQueue.catch(()=>{}).then(async()=>{
    if(packet.op==='bodyguard')return assignBodyguard(packet,user);
    const actor=await fromUuid(packet.actor),source=await fromUuid(packet.source);
@@ -30,7 +30,7 @@ export function installLegend(){
    return result?.uuid??null;
   });actionQueue=task;return task;
  }});
- const dailies=installLegendDailies(packet=>actionRequest({...packet,op:'bodyguard'}));
+ const dailies=installLegendDailies(packet=>actionRequest({...packet,op:'bodyguard'},{timeout:15000}));
  const requestStep=installGMRequests({requestFlag:'legendStepRequest',replyType:'legend-step-result',label:'Immovable Object',handle:async({actor:uuid,key},user)=>{
   const actor=await fromUuid(uuid);if(!actor||!actor.testUserPermission(user,'OWNER')&&!user.isGM||!hasImmovable(actor))throw Error('Invalid Immovable Object Step request');
   const id=actor.uuid+'|'+key;if(steps.has(id))return;steps.add(id);if(steps.size>500)steps.delete(steps.values().next().value);

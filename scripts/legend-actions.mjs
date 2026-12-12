@@ -63,7 +63,7 @@ export function legendUseForActor({dailies,eyes=activateEyes,reserveBurst=reserv
     if(choice)return dailies.setEternalChoice(actor,choice);return;
    }
    if(action==='bodyguard'){
-    const {bodyguardAllies}=await import('./legend-dailies.mjs');const choices=bodyguardAllies(actor);
+    const {bodyguardAllies}=await import('./legend-dailies.mjs');const choices=bodyguardAllies(actor);if(!choices.length)throw Error('Add another member to the active PF2e party before choosing a Bodyguard charge.');
     const charge=await foundry.applications.api.DialogV2.wait({window:{title:'Bodyguard — change charge'},rejectClose:false,content:'<p>Changing your charge takes 10 minutes.</p><select name="charge">'+choices.map(a=>'<option value="'+escape(a.uuid)+'">'+escape(a.name)+'</option>').join('')+'</select>',buttons:[{action:'choose',label:'Choose charge',callback:(_e,_b,d)=>d.element.querySelector('[name=charge]').value}]});
     if(charge)return dailies.assign({actor:actor.uuid,charge});return;
    }

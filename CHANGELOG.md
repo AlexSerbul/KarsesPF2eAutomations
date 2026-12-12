@@ -1,3 +1,11 @@
+## 1.3.1 — 2026-12-12
+
+- Bodyguard now offers only eligible members of PF2e's native active party (The Party), excluding the guardian and synthetic copies of that same actor. World/scene allies outside the roster no longer appear. The GM revalidates party membership before assignment.
+- Remember the last successfully assigned charge for the next daily, including after effect expiry and changes outside Dailies. Keep native saved-row behavior and safely fall back to eligible choices if the previous charge leaves the party.
+- Prevent our asynchronous daily failures from leaving Accept disabled indefinitely: report failed preparation, bound pending work, and preserve the previous charge if creating its replacement fails.
+- Retain feat-action GM replies until the requester acknowledges receipt, with expiry/cleanup and no socket dependency. Request timeouts now settle even if native message creation stalls.
+- Validation: 170 automated tests, syntax checks and package build. No live-world multiplayer acceptance claim.
+
 ## 1.3.0 — 2026-12-10
 
 - Add Advanced Token Image Settings in placed/prototype token configuration, with condition, persistent effect and strict low-HP triggers, ordered priority, native image picking/transitions, scale and X/Y artwork offsets.

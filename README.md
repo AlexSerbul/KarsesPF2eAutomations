@@ -75,3 +75,5 @@ The supplied installed PF2e Automations build already supports this, as do audit
 Guardian and mythic feat support: see [LEGEND.md](LEGEND.md) for activation, daily integration, counteract prompts and native resolution boundaries. Update Stealth & Cover to 1.10.3 for verified Truesight contacts.
 
 Advanced Token Image Settings are available in Token Configuration’s Appearance tab. Configure ordered condition, spell-effect or low-HP artwork rules with native transitions and artwork-only scale/offsets. See [TOKEN-ART.md](TOKEN-ART.md) for permissions, inheritance and behavior.
+
+Bodyguard daily choices now come only from the native active party roster (excluding yourself), and remember the last successful charge. Failed or disconnected preparation reports an error instead of leaving Accept frozen.
