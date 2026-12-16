@@ -77,3 +77,15 @@ test('Scare incapacitation applies only to Fortitude without editing the feat',a
  await rollFearSave({source:'source',targets:[{uuid:'target'}],action:'scare-to-death',saveDC:35,id:'tx',revision:'r'});
  assert.ok(save.traits.includes('incapacitation'));assert.ok(save.extraRollOptions.includes('item:trait:incapacitation'));assert.equal(save.origin,f.source.actor);assert.equal(save.item,feat);assert.equal(save.skipDialog,false);
 });
+test('GM correction replaces fear results without stacking immunity, rejects players and obsolete saves',async()=>{
+ const f=fixture(),{id}=await f.prepare(),m=f.check(id,1);await f.service.resolve(m);
+ const payload={message:m.id,values:[3]};
+ await assert.rejects(f.service.correct(payload,f.owner),/GM/);
+ await f.service.correct(payload,f.gm);assert.equal(f.savePrompts.length,1);
+ const save=f.check(id,1,{save:true,revision:f.savePrompts[0].revision});
+ save.author=f.owner;await f.service.resolve(save);
+ assert.equal(f.target.actor.getCondition('frightened').value,2);
+ await f.service.correct({...payload,values:[0]},f.gm);
+ assert.equal(f.target.actor.itemTypes.effect.length,1);
+ await assert.rejects(f.service.correct({message:save.id,values:[3]},f.gm),/current/);
+});

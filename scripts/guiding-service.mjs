@@ -1,6 +1,6 @@
 import {compatibleEffect} from './compat-effects.mjs';
 import {MODULE_ID as ID} from './settings.mjs';
-import {guidingFeat,guidingAvailable,guidingBenefits,guidingMarkerData,optionRef,actualGuidingDamage} from './guiding-policy.mjs';
+import {missedGuidingStrike,openingTime,guidingSource,guidingFeat,guidingAvailable,guidingBenefits,guidingMarkerData,optionRef,actualGuidingDamage} from './guiding-policy.mjs';
 const owns=(actor,user)=>user.isGM||actor?.testUserPermission(user,'OWNER');
 const tokenOf=(context,side)=>context?.[side]?.token?.uuid??context?.[side]?.token;
 export class GuidingService{
@@ -23,7 +23,7 @@ export class GuidingService{
    const target=await fromUuid(record.target);if(!message.author?.isGM&&!owns(target?.actor,message.author))return;
    record.damage=true;record.damageMessage=message.id;record.fortunate=record.fortunate||!!guidingFeat((await fromUuid(record.source))?.actor,'fortunate-blow');await this.save(record);await this.marker(record);return;
   }
-  if(context?.type!=='attack-roll'||message.author?.id!==record.owner&&!message.author?.isGM||tokenOf(context,'origin')!==record.source||tokenOf(context,'target')!==record.target)return;
+  if(context?.type!=='attack-roll'||message.author?.id!==record.owner&&!message.author?.isGM||(tokenOf(context,'origin')??message.token?.uuid)!==record.source||tokenOf(context,'target')!==record.target)return;
   if(record.check===message.id||record.expired)return;const roll=message.rolls?.[0];if(!Number.isInteger(roll?.degreeOfSuccess))return;
   if(record.check&&!context.isReroll)return;
   if(record.baseUsed||record.boostUsed){ui.notifications.warn('Guiding Shot rerolled after its benefit was used; the GM must review the later attack.');return;}
@@ -33,13 +33,30 @@ export class GuidingService{
  async force(payload,user){
   if(!user?.isGM)throw Error('Only a GM can force Strike effects.');
   await this.expire(game.combat);
-  const record=this.record(payload.id),message=game.messages.get(payload.message),context=message?.flags?.pf2e?.context;
-  if(!record||record.expired||record.baseUsed||record.boostUsed)throw Error('This opening is expired or already consumed.');
-  if(context?.type!=='attack-roll'||optionRef(context.options,'kpa:guiding-source:')!==record.id||tokenOf(context,'origin')!==record.source||tokenOf(context,'target')!==record.target||record.check&&record.check!==message.id)throw Error('Use the current Guiding Shot attack card.');
+  const message=game.messages.get(payload.message),context=message?.flags?.pf2e?.context;
+  if(!message?.rolls?.length||![0,1,2,3].includes(payload.degree))throw Error('Invalid Strike outcome.');
+  let id=optionRef(context?.options,'kpa:guiding-source:');
+  if(payload.id&&id!==payload.id)throw Error('Use the current Guiding Shot attack card.');
+  if(!id){
+   if(!missedGuidingStrike(message))throw Error('Use a ranged Strike with Guiding Shot.');
+   const source=tokenOf(context,'origin')??message.token?.uuid,target=tokenOf(context,'target');
+   const timing=openingTime(message,source);
+   const attacker=await fromUuid(source);
+   if(!attacker?.actor||attacker.actor.uuid!==message.actor?.uuid||!message.author||!owns(attacker.actor,message.author))throw Error('Original attacker unavailable.');
+   const prepared=await this.prepare({source,target,weapon:message.flags.pf2e.origin.uuid},message.author);
+   id=prepared.id;
+   try{
+    await this.save({...this.record(id),...timing});
+    await message.update({'flags.pf2e.context.options':[...context.options,guidingSource(id)]});
+   }catch(error){await this.cancel(id,message.author);throw error;}
+  }
+  const record=this.record(id);
+  if(!record||record.lease||record.expired||record.baseUsed||record.boostUsed)throw Error('This opening is expired or already consumed.');
+  if(context?.type!=='attack-roll'||(tokenOf(context,'origin')??message.token?.uuid)!==record.source||tokenOf(context,'target')!==record.target||record.check&&record.check!==message.id)throw Error('Use the current Guiding Shot attack card.');
   const source=await fromUuid(record.source),target=await fromUuid(record.target);
-  if(!source?.actor||!target?.actor||source.parent?.uuid!==target.parent?.uuid||source.actor.uuid!==record.actor||target.actor.uuid!==record.targetActor||message.flags?.pf2e?.origin?.uuid!==record.weapon||!guidingFeat(source.actor,'guiding-shot')||![2,3].includes(payload.degree))throw Error('Invalid Guiding Shot correction.');
-  record.hit=true;record.critical=payload.degree===3;record.check=message.id;
-  record.damage=record.damage||payload.damage===true;record.targeting=!!guidingFeat(source.actor,'targeting-strike');record.fortunate=!!guidingFeat(source.actor,'fortunate-blow');
+  if(!source?.actor||!target?.actor||source.parent?.uuid!==target.parent?.uuid||source.actor.uuid!==record.actor||target.actor.uuid!==record.targetActor||message.flags?.pf2e?.origin?.uuid!==record.weapon||!guidingFeat(source.actor,'guiding-shot'))throw Error('Invalid Guiding Shot correction.');
+  record.hit=payload.degree>=2;record.critical=payload.degree===3;record.check=message.id;
+  record.damage=record.hit&&(payload.damage===true||!!record.damageMessage);if(!record.damage)record.damageMessage=null;record.targeting=!!guidingFeat(source.actor,'targeting-strike');record.fortunate=!!guidingFeat(source.actor,'fortunate-blow');
   record.manual={user:user.id,message:message.id,degree:payload.degree,damage:payload.damage===true};
   await this.save(record);await this.marker(record);return true;
  }

@@ -29,7 +29,7 @@ export function installLegend(){
    const actor=await fromUuid(packet.actor),source=await fromUuid(packet.source);
    const slug=packet.op==='eyes'?'eyes-that-see-eternity':packet.op==='burst'?'unstoppable-force':null;
    if(!slug||!actor?.testUserPermission(user,'OWNER')||source?.actor?.uuid!==actor.uuid||!featFor(actor,slug))throw Error('Invalid feat activation.');
-   const result=packet.op==='eyes'?await activateEyes(actor,source):await reserveUnstoppable(actor,source);
+   const result=packet.op==='eyes'?await activateEyes(actor,source,user.id):await reserveUnstoppable(actor,source);
    return result?.uuid??null;
   });actionQueue=task;return task;
  }});

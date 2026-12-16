@@ -17,7 +17,7 @@ export async function applyLegendEffect(actor,key,{source,choice}={}){
  const old=(actor.itemTypes?.effect??[]).filter(e=>isEffect(e,key));if(old.length)await actor.deleteEmbeddedDocuments('Item',old.map(e=>e.id));
  const [effect]=await actor.createEmbeddedDocuments('Item',[runtimeEffect(template,actor,{source,choice})]);return effect;
 }
-export async function activateEyes(actor,source){
+export async function activateEyes(actor,source,initiator=game.user?.id){
  if(effectFor(actor,'eyes'))return effectFor(actor,'eyes');
  const points=actor.system.resources.mythicPoints.value;if(!(points>0))throw Error('Eyes That See Eternity requires a Mythic Point.');
  // Resolve the compendium before spending the resource.
@@ -26,7 +26,7 @@ export async function activateEyes(actor,source){
  let effect;
  try{effect=await applyLegendEffect(actor,'eyes',{source});}
  catch(error){if(actor.system.resources.mythicPoints.value===points-1)await actor.update({'system.resources.mythicPoints.value':points});throw error;}
- await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),content:'<p>Eyes That See Eternity — Truesight and mythic Perception for 1 minute.</p>',flags:{[ID]:{eyesActor:actor.uuid}}});
+ await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),content:'<p>Eyes That See Eternity — Truesight and mythic Perception for 1 minute.</p>',flags:{[ID]:{eyesActor:actor.uuid,eyesInitiator:initiator}}});
  return effect;
 }
 export async function reserveUnstoppable(actor,source){

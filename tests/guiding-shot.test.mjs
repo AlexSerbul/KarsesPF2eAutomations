@@ -59,3 +59,24 @@ test('Guiding Shot ignores unrelated actor getters and preserves the 30-message 
  list.push(unrelated);
  assert.equal(matchingGuidingCheck(f.source.actor,item,f.target,list),undefined);
 });
+import {stampGuidingStrike,openingTime} from '../scripts/guiding-policy.mjs';
+test('forgotten activation adopts the ordinary ranged Strike once and preserves expiry',async()=>{
+ const f=fixture(),m=f.check('ordinary'),c=m.flags.pf2e.context;c.options=['action:strike'];
+ m.updateSource=patch=>c.options=patch['flags.pf2e.context.options'];m.update=m.updateSource;
+ stampGuidingStrike(m);game.time.worldTime+=4;
+ const payload={message:m.id,degree:3,damage:true};
+ await assert.rejects(f.service.force(payload,f.owner),/GM/);
+ await f.service.force(payload,f.gm);await f.service.force(payload,f.gm);
+ assert.equal(f.service.stores.size,1);assert.equal(f.target.actor.itemTypes.effect.length,1);
+ const id=[...f.service.stores.keys()][0],record=f.service.record(id);
+ assert.deepEqual(guidingBenefits([record]),{bonus:2,precision:4,fortune:true});
+ await f.service.force({...payload,degree:1,damage:false},f.gm);assert.equal(f.target.actor.itemTypes.effect.length,0);
+ game.time.worldTime+=2;await assert.rejects(f.service.force(payload,f.gm),/expired/);
+});
+test('missed activation expires when source turn returns',()=>{
+ const f=fixture(),m=f.check('ordinary'),c=m.flags.pf2e.context;c.options=['action:strike'];
+ m.updateSource=p=>c.options=p['flags.pf2e.context.options'];
+ game.combat={started:true,id:'enc',round:1,turn:0,turns:[{token:f.source},{token:f.target}]};
+ stampGuidingStrike(m);game.combat.turn=1;assert.equal(openingTime(m,f.source.uuid).round,1);
+ game.combat.round=2;game.combat.turn=0;assert.throws(()=>openingTime(m,f.source.uuid),/expired/);
+});

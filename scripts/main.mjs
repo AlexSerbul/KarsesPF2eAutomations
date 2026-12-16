@@ -1,3 +1,7 @@
+import {rollOblivionHealing} from './oblivion.mjs';
+import {installOwnerPrompts} from './owner-prompts.mjs';
+import {rollEyesPrompt} from './eyes-eternity.mjs';
+import {rollFearSave} from './fear-hud.mjs';
 import {installTokenArt} from './token-art.mjs';
 import {installRegeneration} from './regeneration.mjs';
 import {installFeatUse} from './feat-use.mjs';
@@ -18,6 +22,7 @@ Hooks.once('init',registerSettings);
 let installed=false;
 Hooks.once('setup',()=>{
  const legacy=game.modules.get('multi-point-token-vision');if(legacy?.active&&foundry.utils.isNewerVersion('1.8.0',legacy.version)){ui.notifications.error('Update the original module to Stealth & Cover 1.8.0 before enabling Automations.');return;}installed=true;
+ installOwnerPrompts({save:rollFearSave,eyes:rollEyesPrompt,healing:rollOblivionHealing});
  installRegeneration();installTokenArt();installLegend();installFalconSwoop();installShortcutPresentation();installRetreat();installContentMigration();installDragonPatron();installFearActions();installGuidingShot();installAthleticsReview();installInvisibility();installMirrorImage();
  installFeatUse();game.modules.get(ID).api={...game.modules.get(ID).api,endHostileInvisibility};
 });

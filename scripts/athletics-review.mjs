@@ -1,3 +1,5 @@
+import {degreeCorrection,validDegree} from './corrections.mjs';
+import {installGMRequests} from './gm-requests.mjs';
 import {MODULE_ID as ID} from './settings.mjs';
 import {contentUUID} from './content.mjs';
 import {FearService} from './fear-actions.mjs';
@@ -8,9 +10,11 @@ export function failureChoices(action,weapon){return [...(action==='grapple'?['g
 export function reviewWeapons(message,action){const items=message.item?.isOfType?.('weapon')?[message.item]:message.actor?.itemTypes?.weapon??[];return items.filter(w=>(w.isHeld||w.system?.equipped?.carryType==='held')&&!w.isUnarmed&&w.traits?.has(action));}
 export class AthleticsReview{
  constructor({choose,commit=fn=>fn()}={}){this.choose=choose;this.commit=commit;this.effects=new FearService();this.pending=new Set();}
- async resolve(message){const key=reference(message),action=athleticsAction(message),actor=message.actor;if(!key||!action||!actor||!message.author||!message.author.isGM&&!actor.testUserPermission(message.author,'OWNER'))return;let store=game.messages.find(m=>m.getFlag(ID,'athleticsKey')===key),saved=store?.getFlag(ID,'athleticsReview');if(saved?.message===message.id||!Number.isInteger(message.rolls?.[0]?.degreeOfSuccess)||!saved&&message.rolls[0].degreeOfSuccess!==0)return;
+ async resolve(message,override){const key=reference(message),action=athleticsAction(message),actor=message.actor;if(!key||!action||!actor||!message.author||!message.author.isGM&&!actor.testUserPermission(message.author,'OWNER'))return;let store=game.messages.find(m=>m.getFlag(ID,'athleticsKey')===key),saved=store?.getFlag(ID,'athleticsReview');const degree=override??message.rolls?.[0]?.degreeOfSuccess;
+  if(override!==undefined&&saved?.message&&saved.message!==message.id)throw Error('Use the latest Athletics roll.');
+  if(saved?.message===message.id&&override===undefined||!validDegree(degree)||!saved&&degree!==0)return;
   if(saved){await this.rollbackProne(saved);await this.effects.rollback({...saved,id:store.id});for(const change of saved.dropped??[]){const weapon=await fromUuid(change.uuid);if(weapon?.system.equipped.carryType==='dropped'&&weapon._stats?.modifiedTime===change.stamp)await weapon.update({'system.equipped':change.before});}}
-  const record={action,message:message.id,actor:actor.uuid,target:message.target?.token?.uuid??message.flags?.pf2e?.context?.target?.token??null,source:message.token?.uuid??message.flags?.pf2e?.context?.origin?.token??null,mutations:[],dropped:[],pending:message.rolls?.[0]?.degreeOfSuccess===0};
+  const record={action,message:message.id,actor:actor.uuid,target:message.target?.token?.uuid??message.flags?.pf2e?.context?.target?.token??null,source:message.token?.uuid??message.flags?.pf2e?.context?.origin?.token??null,mutations:[],dropped:[],pending:degree===0};
   if(!store)store=await ChatMessage.create({content:'Athletics GM review',blind:true,whisper:game.users.filter(u=>u.isGM).map(u=>u.id),flags:{[ID]:{athleticsKey:key,athleticsReview:record}}});else await store.setFlag(ID,'athleticsReview',record);
   if(message.setFlag)await message.setFlag(ID,'athleticsReviewKey',key);
   if(record.pending)this.prompt(store,message).catch(e=>ui.notifications.error(e.message));
@@ -29,7 +33,19 @@ export class AthleticsReview{
 export function installAthleticsReview(){const choose=async(record,message,choices)=>{const weapons=reviewWeapons(message,record.action),labels={grab:'Target grabs the attacker',prone:'Attacker falls prone',drop:'Drop the weapon instead',dismiss:'Already resolved / dismiss'};return foundry.applications.api.DialogV2.wait({rejectClose:false,window:{title:record.action==='grapple'?'Grapple — critical failure':'Trip — critical failure'},content:'<p><strong>'+escape(message.actor.name)+'</strong> critically failed '+escape(record.action)+'.</p>'+(record.action==='grapple'?'<p>The target breaks free of this Grapple. Choose its response.</p>':'')+(choices.includes('drop')?'<p>If this action used a weapon, choose that weapon to drop instead.</p><select name="weapon">'+weapons.map(w=>'<option value="'+escape(w.uuid)+'">'+escape(w.name)+'</option>').join('')+'</select>':'')+(choices.includes('drop')&&message.actor.hasCondition('prone')?'<label><input name="remove-prone" type="checkbox">Also remove Prone applied by another automation for this failed action</label>':''),buttons:choices.filter(c=>c!=='grab'||record.target).map(action=>({action,label:labels[action],callback:(_e,_b,dialog)=>({action,weapon:dialog.element.querySelector('[name="weapon"]')?.value,removeProne:!!dialog.element.querySelector('[name="remove-prone"]')?.checked})}))});};let queue=Promise.resolve();const service=new AthleticsReview({choose,commit:fn=>{const task=queue.catch(()=>{}).then(fn);queue=task;return task;}});const active=()=>game.user.isGM&&game.users.activeGM?.id===game.user.id;
  Hooks.on('preCreateChatMessage',message=>{const c=message.flags?.pf2e?.context;if(!athleticsAction(message)||reference(message))return;message.updateSource({'flags.pf2e.context.options':[...c.options,'kpa:athletics:'+foundry.utils.randomID()]});});
  const resolve=message=>{if(!active()||!reference(message))return;queue=queue.catch(()=>{}).then(async()=>{await service.resolve(message);}).catch(e=>ui.notifications.error(e.message));return queue;};Hooks.on('createChatMessage',resolve);Hooks.on('updateChatMessage',(message,change)=>{if(Object.hasOwn(change,'rolls'))resolve(message);});
- Hooks.on('renderChatMessageHTML',(message,html)=>{const root=html?.[0]??html;if(message.getFlag(ID,'athleticsReview')){root.hidden=true;return;}if(!active())return;const key=reference(message);if(!key)return;const store=game.messages.find(m=>m.getFlag(ID,'athleticsKey')===key),r=store?.getFlag(ID,'athleticsReview');if(!r?.pending||r.message!==message.id)return;const button=document.createElement('button');button.type='button';button.innerHTML='<strong>GM review required</strong>';button.addEventListener('click',()=>service.prompt(store,message));root.querySelector('.message-content')?.append(button);});
+ const correct=installGMRequests({requestFlag:'athleticsCorrection',label:'Athletics',handle:({id,degree},user)=>{
+  const message=game.messages.get(id);
+  if(!user.isGM||!validDegree(degree)||!message?.rolls?.length||!reference(message))throw Error('Invalid Athletics correction.');
+  if(service.pending.size)throw Error('Finish the pending Athletics prompt first.');
+  return service.commit(()=>service.resolve(message,degree));
+ }});
+ Hooks.on('renderChatMessageHTML',(message,html)=>{
+  const root=html?.[0]??html;
+  if(message.getFlag(ID,'athleticsReview')){root.hidden=true;return;}
+  if(!game.user.isGM||!reference(message)||!message.rolls?.length)return;
+  degreeCorrection(message,root,{kind:'athletics',label:'Force resolve '+athleticsAction(message)+' critical failure',
+   rows:[{name:'Athletics',degree:message.rolls[0].degreeOfSuccess}],apply:([degree])=>correct({id:message.id,degree})});
+ });
  const grabIndex=new Map();const index=item=>{const source=item.getFlag?.(ID,'counterGrappler');if(!source||!item.actor)return;const entries=grabIndex.get(source)??new Map();entries.set(item.uuid,{actor:item.actor,id:item.id});grabIndex.set(source,entries);};Hooks.on('createItem',index);Hooks.on('deleteItem',item=>{const key=item.getFlag?.(ID,'counterGrappler'),entries=grabIndex.get(key);if(entries?.delete(item.uuid)&&!entries.size)grabIndex.delete(key);});Hooks.on('ready',()=>{for(const actor of [...game.actors,...(canvas.scene?.tokens??[]).map(t=>t.actor).filter(Boolean)])for(const effect of actor.itemTypes?.effect??[])index(effect);});
  const endGrab=async uuid=>{for(const {actor,id} of [...(grabIndex.get(uuid)?.values()??[])])if(actor.items.has(id))await actor.deleteEmbeddedDocuments('Item',[id]);};
  Hooks.on('updateToken',(token,change)=>{if(grabIndex.size&&active()&&grabIndex.has(token.uuid)&&['x','y','elevation'].some(k=>Object.hasOwn(change,k)))return endGrab(token.uuid);});

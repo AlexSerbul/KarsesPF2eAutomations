@@ -348,3 +348,30 @@ test('GM-confirmed damaging Strike can resolve Oblivion once using the normal he
 test('Oblivion manual fallback requires GM authority and explicit actual-damage confirmation',async()=>{
  fixture();const service=new OblivionService();await assert.rejects(service.forceStrike({message:'unknown',damage:true},{isGM:false}),/GM/);await assert.rejects(service.forceStrike({message:'unknown',damage:false},{isGM:true}),/confirm/);
 });
+import {rollOwner,installOwnerPrompts} from '../scripts/owner-prompts.mjs';
+import {rollEyesPrompt} from '../scripts/eyes-eternity.mjs';
+test('owner prompts accept only GM-authored requests addressed to this owner',async()=>{
+ const {a,gm}=fixture();a.isOwner=true;const owner=game.users.get('owner');game.user=owner;
+ assert.equal(rollOwner(a),owner);owner.active=false;assert.equal(rollOwner(a),undefined);owner.active=true;
+ let receive,count=0;globalThis.Hooks={on:(_,fn)=>receive=fn};
+ installOwnerPrompts({save:()=>count++});
+ const msg={author:gm,whisper:[owner.id],getFlag:()=>({user:owner.id,actor:a.uuid,kind:'save'})};
+ await receive(msg,{},owner.id);await receive({...msg,author:owner},{},owner.id);assert.equal(count,0);
+ await receive(msg,{},gm.id);assert.equal(count,1);
+});
+test('Truesight caster receives a blind roll without effect target or DC',async()=>{
+ const {a}=fixture();a.isOwner=true;const eyes=await applyLegendEffect(a,'eyes');
+ a.spellcasting={contents:[{tradition:'arcane',counteraction:{check:{roll:data=>data}}}]};
+ const result=await rollEyesPrompt({eye:eyes.uuid,id:'tx',traditions:['arcane']},a);
+ assert.equal(result.rollMode,'blindroll');assert.equal(result.skipDialog,false);assert.equal(result.dc,undefined);assert.equal(result.target,undefined);
+});
+test('player healing is applied once and only with a matching owner and ticket',async()=>{
+ const {a,messages}=fixture(),service=new OblivionService();service.routeHealing=true;a.isOwner=true;a.system.attributes.hp.value=0;
+ await a.setFlag(ID,'oblivion',{active:true,generation:'attack'});
+ const message=await ChatMessage.create({flags:{}});await service.healAfterStrike(a,message);await service.healAfterStrike(a,message);
+ const prompts=[...messages.values()].filter(m=>m.getFlag(ID,'ownerPrompt'));assert.equal(prompts.length,1);
+ const plan=prompts[0].getFlag(ID,'ownerPrompt').plan;
+ const reply={getFlag:()=>({actor:a.uuid,ticket:plan.ticket}),rolls:[{formula:'4d8 + 30',total:48}],author:game.user};
+ await service.receiveHealing(reply);assert.equal(a.hitPoints.value,0);
+ reply.author=game.users.get('owner');await service.receiveHealing(reply);await service.receiveHealing(reply);assert.equal(a.hitPoints.value,48);
+});

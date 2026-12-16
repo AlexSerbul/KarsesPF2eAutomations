@@ -61,6 +61,16 @@ export function installFalconSwoop(){
   for(const actor of game.actors)prepareFalconStrikes(actor);
   for(const token of canvas.scene?.tokens??[])if(token.actor)prepareFalconStrikes(token.actor);
  });
+ Hooks.on('renderChatMessageHTML',(message,html)=>{
+  const root=html?.[0]??html;
+  if(message.author?.id!==game.user.id||message.rolls?.length||!root?.querySelector||root.querySelector('[data-kpa-ready-falcon]'))return;
+  const actor=message.actor,feat=actor?.isOwner&&falconFeat(actor);
+  if(!feat||!(feat.id&&message.item?.id===feat.id||message.flags?.pf2e?.origin?.uuid===feat.uuid&&feat.uuid))return;
+  const button=document.createElement('button');button.type='button';button.dataset.kpaReadyFalcon='';
+  button.textContent='Ready Falcon Swoop on myself';
+  button.addEventListener('click',()=>useForActor(actor));
+  root.querySelector('.message-content')?.append(button);
+ });
  Hooks.on('renderSkillsSidebarPF2eHUD',(app,html)=>{
   const root=html?.nodeType===1?html:html?.[0];if(!root||!falconFeat(app.actor)||root.querySelector('[data-kpa-falcon-swoop]'))return;
   const header=root.querySelector('header');if(!header)return;

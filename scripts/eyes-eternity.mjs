@@ -1,3 +1,7 @@
+import {rollOwner,sendPrompt} from './owner-prompts.mjs';
+import {sharedDegree} from './fear-policy.mjs';
+import {degreeCorrection,validDegree} from './corrections.mjs';
+import {installGMRequests} from './gm-requests.mjs';
 import {integration,nativeSense} from './bridge.mjs';
 import {MODULE_ID as ID} from './settings.mjs';
 import {effectFor,counteractResult,featFor} from './legend-policy.mjs';
@@ -42,7 +46,7 @@ async function refreshTruesightView(data){
  canvas.perception?.update?.({refreshVision:true});
 }
 export async function eyesCounteract(message){
- if(!game.user.isGM)throw Error('The GM rolls Truesight counteract checks.');
+ if(!game.user.isGM)throw Error('The GM selects the secret Truesight target.');
  const actor=await fromUuid(message.getFlag(ID,'eyesActor')),eyes=effectFor(actor,'eyes');if(!eyes)throw Error('Eyes That See Eternity has expired.');
  const spell=await fromUuid('Compendium.pf2e.spells-srd.Item.uqlxMQQeSGWEVjki');
  const traditions=spell?.system?.traits?.traditions??Object.keys(TRADITION_SKILLS),statistic=counteractStatistic(actor,traditions);
@@ -63,20 +67,39 @@ export async function eyesCounteract(message){
  else if(targetEffect&&contacts.length&&contacts.some(t=>nativeSense(source,t))){}
  else if(!selection.confirm)throw Error('Confirm visible magic within 60 feet before rolling.');
  const rank=Math.ceil(actor.level/2);
- const store=await ChatMessage.create({content:'Truesight counteract record',whisper:game.users.filter(u=>u.isGM).map(u=>u.id),flags:{[ID]:{eyesTransaction:{actor:actor.uuid,eye:eyes.uuid,effect:targetEffect?.uuid??null,stamp:targetEffect?stamp(targetEffect):0,rank,targetRank:selection.rank,dc:selection.dc}}}});
+ const initiator=message.getFlag(ID,'eyesInitiator');
+ const owner=game.users.get?.(initiator)?.isGM?null:rollOwner(actor,initiator);
+ const store=await ChatMessage.create({content:'Truesight counteract record',whisper:game.users.filter(u=>u.isGM).map(u=>u.id),flags:{[ID]:{eyesTransaction:{roller:owner?.id??game.user.id,actor:actor.uuid,eye:eyes.uuid,effect:targetEffect?.uuid??null,stamp:targetEffect?stamp(targetEffect):0,rank,targetRank:selection.rank,dc:selection.dc}}}});
+ if(owner)return sendPrompt(owner,actor,'eyes',{id:store.id,eye:eyes.uuid,traditions});
  return statistic.check.roll({item:featFor(actor,'eyes-that-see-eternity'),target:targetEffect?.actor,title:'Eyes That See Eternity — counteract',dc:{value:selection.dc,visible:false},skipDialog:false,messageMode:'gm',rollMode:'gmroll',traits:['secret'],extraRollOptions:['action:eyes-that-see-eternity','counteract-check','secret','kpa:eyes-counteract:'+store.id]});
 
 }
-export async function resolveEyesCounteract(message){
+export async function rollEyesPrompt({id,eye,traditions},actor){
+ if(!actor.isOwner||effectFor(actor,'eyes')?.uuid!==eye)throw Error('Eyes That See Eternity has expired.');
+ const statistic=counteractStatistic(actor,traditions);
+ if(!statistic)throw Error('Counteract statistic unavailable.');
+ return statistic.check.roll({item:featFor(actor,'eyes-that-see-eternity'),title:'Eyes That See Eternity — counteract',
+  skipDialog:false,messageMode:'blind',rollMode:'blindroll',traits:['secret'],
+  extraRollOptions:['action:eyes-that-see-eternity','counteract-check','secret','kpa:eyes-counteract:'+id]});
+}
+export async function resolveEyesCounteract(message,override){
  const context=message.flags?.pf2e?.context,ref=context?.options?.find(o=>o.startsWith('kpa:eyes-counteract:'))?.slice('kpa:eyes-counteract:'.length);
- if(!ref||!message.author?.isGM||context.dc?.value==null||!message.rolls?.[0])return;
- const store=game.messages.get(ref),data=store?.getFlag(ID,'eyesTransaction');if(!data||context.dc.value!==data.dc)return;
+ if(!ref||!message.author||!message.rolls?.[0])return;
+ const store=game.messages.get(ref),data=store?.getFlag(ID,'eyesTransaction');
+ if(!data||data.roller&&message.author.id!==data.roller)return;
  const actor=await fromUuid(data.actor);if(effectFor(actor,'eyes')?.uuid!==data.eye)return;
- const fingerprint=message.id+'|'+JSON.stringify(message.rolls[0].toJSON());if(data.fingerprint===fingerprint)return;
- const degree=message.rolls[0].degreeOfSuccess??['criticalFailure','failure','success','criticalSuccess'].indexOf(context.outcome);
+ if(!message.author.isGM){
+  if(!data.roller||!message.blind||message.actor?.uuid!==data.actor||!actor.testUserPermission(message.author,'OWNER'))return;
+ }else if(context.dc?.value!==data.dc)return;
+ if(override!==undefined&&data.message&&data.message!==message.id)throw Error('Use the latest counteract roll.');
+ const fingerprint=message.id+'|'+JSON.stringify(message.rolls[0].toJSON());
+ if(override===undefined&&data.fingerprint===fingerprint)return;
+ const degree=override??(message.author.isGM?message.rolls[0].degreeOfSuccess??['criticalFailure','failure','success','criticalSuccess'].indexOf(context.outcome)
+   :sharedDegree(message.rolls[0],data.dc,context.dosAdjustments));
+ if(!validDegree(degree))return;
  const success=counteractResult(degree,data.rank,data.targetRank);
- await store.setFlag(ID,'eyesTransaction',{...data,success,fingerprint});
- await message.setFlag(ID,'eyesCounteract',{...data,success});
+ await store.setFlag(ID,'eyesTransaction',{...data,success,fingerprint,degree,message:message.id});
+ await message.setFlag(ID,'eyesCounteract',{success});
  const note='<p class="kpa-eyes-result">Truesight: '+(success?'see through this effect; the effect remains active.':'cannot see through this effect.')+'</p>';
  await message.update({flavor:(message.flavor??'').replace(/<p class="kpa-eyes-result">[\s\S]*?<\/p>/g,'')+note});
  if(data.effect&&(success||data.success===true)){
@@ -85,8 +108,13 @@ export async function resolveEyesCounteract(message){
  }
 }
 export function installEyesCounteract(){
+ const correct=installGMRequests({requestFlag:'eyesCorrection',label:'Truesight',handle:({id,degree},user)=>{
+  if(!user.isGM||!validDegree(degree))throw Error('Invalid Truesight correction.');
+  const message=game.messages.get(id);if(!message)throw Error('Use the current roll.');
+  return queue=queue.catch(()=>{}).then(()=>resolveEyesCounteract(message,degree));
+ }});
  const enqueueCounteract = message => {
-  if(!game.user.isGM || game.users.activeGM?.id!==game.user.id || !message.author?.isGM ||
+  if(!game.user.isGM || game.users.activeGM?.id!==game.user.id ||
      !message.flags?.pf2e?.context?.options?.some(option=>option.startsWith('kpa:eyes-counteract:')))return;
   queue=queue.catch(()=>{}).then(()=>resolveEyesCounteract(message));
  };
@@ -95,6 +123,12 @@ export function installEyesCounteract(){
  Hooks.once('ready',()=>{for(const m of game.messages.contents)receiveGrant(m,{refresh:false});});
  Hooks.on('canvasReady',()=>{for(const data of grants.values())refreshTruesightView(data).catch(e=>console.warn(e));});
  Hooks.on('renderChatMessageHTML',(message,html)=>{
+  const ref=message.flags?.pf2e?.context?.options?.find(o=>o.startsWith('kpa:eyes-counteract:'));
+  if(game.user.isGM&&ref&&message.rolls?.length){
+   const record=game.messages.get(ref.slice('kpa:eyes-counteract:'.length))?.getFlag(ID,'eyesTransaction');
+   if(record)degreeCorrection(message,html,{kind:'eyes',label:'Force resolve Truesight',rows:[{name:'Counteract',degree:record.degree}],
+    apply:([degree])=>correct({id:message.id,degree})});
+  }
   const root=html?.[0]??html;if(message.getFlag(ID,'eyesTransaction')){if(root)root.hidden=true;return;}if(!root||!game.user.isGM||!message.getFlag(ID,'eyesActor')||root.querySelector('[data-kpa-counteract]'))return;
   const button=document.createElement('button');button.type='button';button.dataset.kpaCounteract='';button.textContent='Counteract with Truesight';
   button.addEventListener('click',()=>eyesCounteract(message).catch(e=>ui.notifications.warn(e.message)));root.querySelector('.message-content')?.append(button);

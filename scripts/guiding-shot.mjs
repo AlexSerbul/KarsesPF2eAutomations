@@ -5,7 +5,7 @@ import {chainMethod} from './wrappers.mjs';
 import {MODULE_ID as ID} from './settings.mjs';
 import {installGMRequests} from './gm-requests.mjs';
 import {GuidingService} from './guiding-service.mjs';
-import {guidingFeat,guidingSource,guidingUse,optionRef,targetingEffectData,guidingMessage} from './guiding-policy.mjs';
+import {stampGuidingStrike,guidingFeat,guidingSource,guidingUse,optionRef,targetingEffectData,guidingMessage} from './guiding-policy.mjs';
 import {sourceForActor,actionDragData} from './action-shortcuts.mjs';
 import {escapeHTML as escape} from './ui.mjs';
 const guidingClones=new WeakSet();
@@ -51,6 +51,7 @@ export function wrapGuidingSpellDamage(original){return async function(event,...
 export function installGuidingShot(){const service=new GuidingService();let queue=Promise.resolve();const enqueue=fn=>{const next=queue.catch(()=>{}).then(fn);queue=next.catch(e=>ui.notifications.error(e.message));return next;},activeGM=()=>game.user.isGM&&game.users.activeGM?.id===game.user.id;
  const request=installGMRequests({requestFlag:'guidingRequest',replyType:'guiding-result',label:'Guiding Shot',handle:(payload,user)=>enqueue(async()=>{if(payload.op==='force')return service.force(payload,user);if(payload.op==='prepare')return service.prepare(payload,user);if(payload.op==='reserve')return service.reserve(payload,user);if(payload.op==='finish')return service.finish(payload,user);if(payload.op==='cancel')return service.cancel(payload.id,user);throw Error('Invalid Guiding Shot request');})});
  strikeRequest=request;
+ Hooks.on('preCreateChatMessage',stampGuidingStrike);
  const resolve=message=>{if(!activeGM()||!guidingMessage(message))return;return enqueue(async()=>{const lease=optionRef(message.flags?.pf2e?.context?.options,'kpa:guiding-use:');if(lease&&message.flags?.pf2e?.context?.type==='attack-roll')await service.finish({id:lease,message:message.id},message.author);await service.resolve(message);});};
  Hooks.on('createChatMessage',resolve);Hooks.on('updateChatMessage',(message,change)=>{if(Object.hasOwn(change,'rolls'))resolve(message);if((change['flags.pf2e.appliedDamage.isReverted']||change.flags?.pf2e?.appliedDamage?.isReverted)&&activeGM()&&guidingMessage(message))enqueue(()=>service.undoDamage(message));});
  Hooks.on('renderChatMessageHTML',(message,html)=>{if(message.getFlag(ID,'guidingTransaction'))(html?.[0]??html).hidden=true;else renderGuidingFallback(message,html,request);});

@@ -1,3 +1,5 @@
+import {rollOwner,sendPrompt} from './owner-prompts.mjs';
+import {degreeCorrection} from './corrections.mjs';
 import {actionDragData,sourceForActor} from './action-shortcuts.mjs';
 import {MODULE_ID as ID} from './settings.mjs';
 import {installGMRequests} from './gm-requests.mjs';
@@ -11,7 +13,8 @@ export async function rollPlayerAction(payload,prepared){
  }
 
 
-export async function rollFearSave(record){const source=await fromUuid(record.source),target=await fromUuid(record.targets[0].uuid);if(!source?.actor||!target?.actor)throw Error('The original creatures are unavailable');
+export async function rollFearSave(record,ownerActor){const source=await fromUuid(record.source),target=await fromUuid(record.targets[0].uuid);if(!source?.actor||!target?.actor)throw Error('The original creatures are unavailable');
+  if(ownerActor&&ownerActor.uuid!==target.actor.uuid)throw Error('The save target changed.');
   return target.actor.getStatistic('fortitude').check.roll({token:target,origin:source.actor,item:actionFeat(source.actor,record.action),title:'Scare to Death — Fortitude',dc:{value:record.saveDC,visible:false},traits:['emotion','fear','incapacitation'],extraRollOptions:[saveOption(record.id,record.revision),'action:scare-to-death','item:trait:incapacitation'],skipDialog:false,messageMode:'public',rollMode:'publicroll'});
  }
 
@@ -19,10 +22,16 @@ export function installFearActions(){
  let queue=Promise.resolve();const enqueue=task=>{const job=queue.catch(()=>{}).then(task);queue=job.catch(error=>ui.notifications.error(error.message));return job;};
  const activeGM=()=>game.user.isGM&&game.users.activeGM?.id===game.user.id;
 
- const service=new FearService({rollSave:rollFearSave});
+ const service=new FearService({rollSave:async record=>{
+  const target=await fromUuid(record.targets[0].uuid),owner=rollOwner(target?.actor);
+  if(!owner)return rollFearSave(record);
+  const {id,revision,action,source,saveDC}=record;
+  return sendPrompt(owner,target.actor,'save',{id,revision,action,source,saveDC,targets:[{uuid:target.uuid}]});
+ }});
  const request=installGMRequests({requestFlag:'fearRequest',replyType:'fear-result',label:'Feat action',handle:(payload,user)=>enqueue(async()=>{
+  if(payload.op==='correct')return service.correct(payload,user);
   if(payload.op==='prepare')return service.prepare(payload,user);
-  if(payload.op==='save'&&user.isGM){const store=game.messages.get(payload.id),record=store?.getFlag(ID,'transaction');if(record?.rows[0]?.pending)return service.promptSave({...record,id:store.id});return;}
+  if(payload.op==='save'&&user.isGM){const store=game.messages.get(payload.id),record=store?.getFlag(ID,'transaction');if(record?.rows[0]?.pending){const retry={...record,id:store.id,revision:foundry.utils.randomID(),savePrompt:null};await store.setFlag(ID,'transaction',retry);return service.promptSave(retry);}return;}
   throw Error('Invalid feat request');
  })});
  const useAction=async payload=>rollPlayerAction(payload,await request({...payload,op:'prepare'}));
@@ -30,8 +39,17 @@ export function installFearActions(){
  Hooks.on('createChatMessage',message=>{if(activeGM()&&correlation(message))return enqueue(()=>service.resolve(message));});
  Hooks.on('updateChatMessage',(message,change)=>{if(activeGM()&&change&&Object.hasOwn(change,'rolls')&&correlation(message))return enqueue(()=>service.resolve(message));});
  Hooks.on('renderChatMessageHTML',(message,html)=>{
-  const root=html?.nodeType===1?html:html?.[0];if(message.getFlag(ID,'transaction')){if(root)root.hidden=true;return;}const rows=message.getFlag(ID,'results');if(!root||!rows)return;
-  const ref=correlation(message);if(game.user.isGM&&ref&&rows.some(r=>r.pending)){
+  const root=html?.nodeType===1?html:html?.[0];if(message.getFlag(ID,'transaction')){if(root)root.hidden=true;return;}const rows=message.getFlag(ID,'results');if(!root||!game.user.isGM)return;
+  const ref=correlation(message);if(!ref||!message.rolls?.length)return;
+  const record=game.messages.get(ref.id)?.getFlag(ID,'transaction');
+  if(!record||!FEAR_ACTIONS[record.action])return;
+  const current=ref.save?record.saveMessage:record.checkMessage;
+  if(current&&current!==message.id||ref.save&&record.revision!==ref.revision)return;
+  const targets=ref.save?record.targets.slice(0,1):record.targets;
+  degreeCorrection(message,root,{kind:'fear',label:'Force apply '+(ref.save?'Fortitude outcome':FEAR_ACTIONS[record.action].name),
+    rows:targets.map((t,i)=>({name:t.name,degree:rows?.[i]?.degree??(i===0?message.rolls[0].degreeOfSuccess:null)})),
+    apply:values=>request({op:'correct',message:message.id,values})});
+  if(rows?.some(r=>r.pending)){
    const button=document.createElement('button');button.type='button';button.textContent='Roll Fortitude save';button.addEventListener('click',()=>request({op:'save',id:ref.id}).catch(e=>ui.notifications.error(e.message)));root.querySelector('.kpa-result')?.append(button);
   }
  });

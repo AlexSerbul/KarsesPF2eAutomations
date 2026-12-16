@@ -1,3 +1,9 @@
+# 1.6.0
+
+GM-only outcome controls cover Guiding Shot, Scare to Death and its save, Disturbing Knowledge, Terrified Retreat, Grapple and Trip critical failures, Truesight and Fight Through Oblivion. The GM can recover a forgotten Guiding Shot on newly rolled targeted ranged Strikes before the original opening expires. Confirm actual damage for feat upgrades. Corrections use the original targets and do not reroll dice.
+
+Falcon Swoop can be readied from the player's own feat card. Fortitude goes to the target's connected owner. The GM selects Truesight's secret effect and DC and the caster rolls blind. Fight Through Oblivion prompts the attacker's connected owner for healing. Unowned targets and offline casters fall back to the GM. Unstoppable Force retains native area resolution.
+
 # 1.5.1
 
 - Reduce movement and chat hook work for counter-grabs, Immovable Object, Truesight and Fight Through Oblivion. Stop Guiding Shot damage lookup at the newest matching attack and prepare linked actors once at startup.

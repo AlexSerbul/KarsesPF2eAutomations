@@ -1,3 +1,4 @@
+import {validDegree} from './corrections.mjs';
 import {MODULE_ID as ID,LEGACY_ID} from './settings.mjs';
 import {FEAR_ACTIONS,actionFeat,fearOutcome,sharedDegree,sharesLanguage} from './fear-policy.mjs';
 import {senseDistance,mutualPerception,hearing} from './bridge.mjs';
@@ -61,20 +62,35 @@ export class FearService{
  async condition(record,actor,value){if((actor.getCondition?.('frightened')?.value??0)>=value)return;const previous=actor.itemTypes?.condition?actor.itemTypes.condition.find(i=>i.slug==='frightened'&&!i.isLocked):actor.getCondition?.('frightened'),before=previous?.value??0;
   const item=await actor.increaseCondition('frightened',{value,max:value})??actor.getCondition('frightened');record.mutations.push({kind:'condition',actor:actor.uuid,id:item.id,before,after:item.value,stamp:item._stats?.modifiedTime});
  }
- async resolve(message){const ref=correlation(message);if(!ref)return;const store=game.messages.get(ref.id),saved=store?.getFlag(ID,'transaction');if(!saved)return;
+ async correct({message:id,values},user){
+  if(!user?.isGM)throw Error('Only a GM can correct outcomes.');
+  const message=game.messages.get(id),ref=message&&correlation(message);
+  const record=ref&&game.messages.get(ref.id)?.getFlag(ID,'transaction');
+  if(!record || !FEAR_ACTIONS[record.action] || !Array.isArray(values) ||
+    values.length!==(ref.save?1:record.targets.length) || !values.every(validDegree))throw Error('Invalid fear action correction.');
+  const latest=ref.save?record.saveMessage:record.checkMessage;
+  if(latest&&latest!==id || ref.save&&ref.revision!==record.revision)throw Error('Use the current roll card.');
+  const targets=await Promise.all(record.targets.map(t=>fromUuid(t.uuid)));
+  if(targets.some(t=>!t?.actor))throw Error('A target is no longer available.');
+  if(ref.save && (record.action!=='scare-to-death'||record.rows[0]?.degree!==3||message.actor?.uuid!==targets[0].actor.uuid))throw Error('Use the current Fortitude save.');
+  return this.resolve(message,values);
+ }
+ async resolve(message,correction=null){const ref=correlation(message);if(!ref)return;const store=game.messages.get(ref.id),saved=store?.getFlag(ID,'transaction');if(!saved)return;
   const record=structuredClone(saved);record.id=store.id;const source=await fromUuid(record.source),author=message.author;
-  if(!source?.actor||!author?.active||!author.isGM&&!source.actor.testUserPermission(author,'OWNER'))return;
+  if(!source?.actor||!author||(!correction&&!author.active)||!ref.save&&!author.isGM&&!source.actor.testUserPermission(author,'OWNER'))return;
   if(!ref.save&&author.id!==record.owner&&!author.isGM)return;
   const roll=message.rolls?.[0];if(!roll||!Number.isFinite(roll.total))return;const fingerprint=JSON.stringify({total:roll.total,natural:roll.naturalResult??roll.dice?.find(d=>d.faces===20)?.results?.find(r=>r.active!==false)?.result,degree:roll.degreeOfSuccess});
   if(ref.save){
-   if(!author.isGM||ref.revision!==record.revision||record.saveMessage===message.id&&(!message.flags?.pf2e?.context?.isReroll||record.saveRoll===fingerprint)||!record.rows[0]?.pending&& !message.flags?.pf2e?.context?.isReroll)return;
+   const target=await fromUuid(record.targets[0].uuid);
+   if(record.action!=='scare-to-death'||record.rows[0]?.degree!==3||!target?.actor||message.actor?.uuid!==target.actor.uuid||!author.isGM&&!target.actor.testUserPermission(author,'OWNER'))return;
+   if(ref.revision!==record.revision||!correction&&(record.saveMessage===message.id&&(!message.flags?.pf2e?.context?.isReroll||record.saveRoll===fingerprint)||!record.rows[0]?.pending&& !message.flags?.pf2e?.context?.isReroll))return;
    // A kept reroll replaces the previous save effects, using the original check revision.
-   await this.rollback(record);const target=await fromUuid(record.targets[0].uuid);if(!target?.actor)return;
-   const degree=this.degree(message,record.saveDC),outcome=fearOutcome(record.action,3,degree);await this.apply(record,source,target,outcome);
+   await this.rollback(record);
+   const degree=correction?.[0]??this.degree(message,record.saveDC),outcome=fearOutcome(record.action,3,degree);await this.apply(record,source,target,outcome);
    record.saveMessage=message.id;record.saveRoll=fingerprint;record.savePrompt=null;record.rows[0]={...record.rows[0],pending:false,result:outcome.dead?immune(target.actor,['death'])?'Immune to death':'Dead':'Frightened 2; fleeing 1 round'};
    await store.setFlag(ID,'transaction',record);await this.publish(game.messages.get(record.checkMessage),record);await this.publish(message,{...record,rows:[{name:target.name,degree,result:record.rows[0].result}]});return;
   }
-  if(record.checkMessage===message.id&&(!message.flags?.pf2e?.context?.isReroll||record.checkRoll===fingerprint))return;
+  if(!correction&&record.checkMessage===message.id&&(!message.flags?.pf2e?.context?.isReroll||record.checkRoll===fingerprint))return;
   if(record.checkMessage&&record.checkMessage!==message.id&&!message.flags?.pf2e?.context?.isReroll)return;
   if(message.actor?.uuid!==source.actor.uuid||!(message.flags.pf2e.context.options??[]).includes('action:'+record.action))return;
   await this.rollback(record);record.revision=foundry.utils.randomID();record.checkMessage=message.id;record.checkRoll=fingerprint;record.saveMessage=null;record.savePrompt=null;record.rows=[];
@@ -83,7 +99,7 @@ export class FearService{
    if(!record.immunity.includes(target.actor.uuid)){
     await target.actor.createEmbeddedDocuments('Item',[{name:'Immunity: '+FEAR_ACTIONS[record.action].name,type:'effect',img:immunityIcon(source),system:{context:{origin:{actor:source.actor.uuid,token:source.uuid,item:null,spellcasting:null,rollOptions:[]},target:{actor:target.actor.uuid,token:target.uuid},roll:null},duration:{value:FEAR_ACTIONS[record.action].immunity/60,unit:'minutes',expiry:'turn-start',sustained:false},start:{value:record.start},rules:[]},flags:{[ID]:{fearImmunity:record.action,fearImmunityUntil:record.start+FEAR_ACTIONS[record.action].immunity,transaction:record.id}}}]);record.immunity.push(target.actor.uuid);
    }
-   const degree=this.degree(message,entry.dc,index===0),outcome=fearOutcome(record.action,degree);await this.apply(record,source,target,outcome);
+   const degree=correction?.[index]??this.degree(message,entry.dc,index===0),outcome=fearOutcome(record.action,degree);await this.apply(record,source,target,outcome);
    record.rows.push({name:entry.name,degree,pending:!!outcome.fortitude,result:outcome.fortitude?'Fortitude save required':outcome.selfFrightened?'User frightened 1':outcome.frightened?'Frightened '+outcome.frightened+(outcome.timed?'; '+outcome.timed+' 1 round':''):'Unaffected'});
   }
   await store.setFlag(ID,'transaction',record);await this.publish(message,record);

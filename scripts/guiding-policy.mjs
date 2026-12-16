@@ -15,3 +15,37 @@ export function targetingEffectData(template,record,lease){const data=template.t
 
 /** Ignore unrelated chat/transport messages before scheduling GM transaction work. */
 export function guidingMessage(message){for(const option of message?.flags?.pf2e?.context?.options??[])if(typeof option==='string'&&(option.startsWith('kpa:guiding-source:')||option.startsWith('kpa:guiding-use:')))return true;return false;}
+
+// A lightweight roll option survives native replacement cards without creating
+// a transaction, effect or extra chat message for every ordinary Strike.
+export function missedGuidingStrike(message){
+ const pf=message.flags?.pf2e,c=pf?.context;
+ if(c?.type!=='attack-roll'||!c.options?.includes('action:strike')||!c.target?.token||
+    !pf.origin?.uuid||!guidingFeat(message.actor,'guiding-shot'))return false;
+ if(c.options.includes('item:melee')||c.options.includes('melee'))return false;
+ return (message.actor.system?.actions??[]).some(base=>[base,...(base.altUsages??[])].some(
+  s=>s.item?.uuid===pf.origin.uuid&&s.item.isRanged));
+}
+export function stampGuidingStrike(message){
+ const c=message.flags?.pf2e?.context;
+ if(!missedGuidingStrike(message)||c.isReroll||optionRef(c.options,'kpa:guiding-source:')||optionRef(c.options,'kpa:opening:'))return;
+ const combat=game.combat?.started?game.combat:null;
+ const stamp=[game.time.worldTime,combat?.id??'',combat?.round??'',combat?.turn??''].join(':');
+ message.updateSource({'flags.pf2e.context.options':[...c.options,'kpa:opening:'+stamp]});
+}
+export function openingTime(message,source){
+ const c=message.flags.pf2e.context,stamp=optionRef(c.options,'kpa:opening:');
+ if(!stamp)throw Error('Original Strike timing unavailable. Use a newly rolled Strike.');
+ const [time,id,round,turn]=stamp.split(':'),start=Number(time),combat=game.combat;
+ if(!Number.isFinite(start)||start>game.time.worldTime)throw Error('Invalid Strike timing.');
+ if(!id){
+  if(game.time.worldTime>=start+6)throw Error('This Strike has expired.');
+  return {start,combat:null,round:null,turn:null};
+ }
+ const index=combat?.turns?.findIndex(t=>t.token?.uuid===source)??-1;
+ const elapsed=combat?.round-Number(round);
+ if(!combat?.started||combat.id!==id||index<0||elapsed<0||elapsed>1||
+    elapsed===0&&(combat.turn<Number(turn)||index>Number(turn)&&combat.turn>=index)||
+    elapsed===1&&(index>Number(turn)||combat.turn>=index))throw Error('This Strike has expired.');
+ return {start,combat:id,round:Number(round),turn:Number(turn)};
+}

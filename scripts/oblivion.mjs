@@ -1,3 +1,4 @@
+import {rollOwner,sendPrompt} from './owner-prompts.mjs';
 import {MODULE_ID as ID} from './settings.mjs';
 import {featFor,effectFor,EFFECT_UUID,runtimeEffect,hp,conditionValue} from './legend-policy.mjs';
 import {updateValue,writeValue} from './legend-protection.mjs';
@@ -16,6 +17,15 @@ export function prepareOblivionHP(actor,change,options={}){
 export function oblivionStrikeDamage(message){
  const f=message.flags?.pf2e,a=f?.appliedDamage;
  return !!a&&!a.isHealing&&f.context?.type==='damage-taken'&&(f.context.options??[]).includes('action:strike')&&a.updates?.some(u=>['system.attributes.hp.value','system.attributes.hp.temp'].includes(u.path)&&u.value>0);
+}
+export async function rollOblivionHealing(plan,actor){
+ const state=oblivionState(actor);
+ if(!state.active||state.generation!==plan.generation||!actor.isOwner||hp(actor)!==0)return;
+ const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:'Fight Through Oblivion'},content:'<p>Roll 4d8 + 30 healing for '+actor.name.replaceAll('&','&amp;').replaceAll('<','&lt;')+'?</p>'});
+ if(!confirmed)return;
+ const roll=await new Roll('4d8+30').evaluate();
+ return roll.toMessage({speaker:ChatMessage.getSpeaker({actor}),flavor:'Fight Through Oblivion — healing',
+   flags:{[ID]:{healingReply:{actor:actor.uuid,ticket:plan.ticket}}}});
 }
 export class OblivionService {
  constructor(){this.queue=Promise.resolve();}
@@ -40,7 +50,7 @@ export class OblivionService {
  async damage(message){
   if(!oblivionStrikeDamage(message))return;
   const origin=message.flags.pf2e.origin,actor=await fromUuid(origin?.actor),target=await fromUuid(message.flags.pf2e.appliedDamage.uuid),item=await fromUuid(origin?.uuid);
-  if(!actor||!featFor(actor,'fight-through-oblivion')||!target||!item?.isOfType?.('weapon','melee')||!actor.isEnemyOf?.(target)||!oblivionState(actor).active||hp(actor)!==0||message.getFlag(ID,'oblivionResolved'))return;
+  if(message.flags.pf2e.appliedDamage.isReverted||!actor||!featFor(actor,'fight-through-oblivion')||!target||!item?.isOfType?.('weapon','melee')||!actor.isEnemyOf?.(target)||!oblivionState(actor).active||hp(actor)!==0||message.getFlag(ID,'oblivionResolved'))return;
   return this.healAfterStrike(actor,message);
  }
  async forceStrike({message:id,damage},user){
@@ -52,12 +62,38 @@ export class OblivionService {
   await message.setFlag(ID,'oblivionForced',user.id);return this.healAfterStrike(actor,message);
  }
  async healAfterStrike(actor,message){
+  const state=oblivionState(actor);
+  const attacker=message.flags?.pf2e?.context?.options?.find(o=>o.startsWith('kpa:oblivion-user:'))?.slice('kpa:oblivion-user:'.length);
+  const owner=this.routeHealing&&rollOwner(actor,attacker??message.author?.id);
+  if(owner){
+   if(state.healingPrompt?.generation===state.generation&&state.healingPrompt?.user===owner.id&&!message.getFlag(ID,'oblivionForced'))return;
+   const plan={ticket:foundry.utils.randomID(),generation:state.generation,user:owner.id,source:message.id};
+   await actor.setFlag(ID,'oblivion',{...state,healingPrompt:plan});
+   try{await sendPrompt(owner,actor,'healing',plan);}
+   catch(error){await actor.setFlag(ID,'oblivion',{...state,healingPrompt:null});throw error;}
+   return;
+  }
   await message.setFlag(ID,'oblivionResolved',true);
   const generation=oblivionState(actor).generation,roll=await new Roll('4d8+30').evaluate();
   await roll.toMessage({speaker:ChatMessage.getSpeaker({actor}),flavor:'Fight Through Oblivion — healing'});
+  return this.finishHealing(actor,message,generation,roll);
+ }
+ async receiveHealing(reply){
+  const data=reply.getFlag(ID,'healingReply'),actor=await fromUuid(data.actor);
+  if(!actor||!reply.author||!actor.testUserPermission(reply.author,'OWNER'))return;
+  const state=oblivionState(actor),plan=state.healingPrompt,roll=reply.rolls?.[0];
+  if(!state.active||hp(actor)!==0||!plan||plan.user!==reply.author.id||plan.ticket!==data.ticket||
+    state.generation!==plan.generation||roll?.formula?.replaceAll(' ','')!=='4d8+30'||
+    !Number.isInteger(roll.total)||roll.total<34||roll.total>62)return;
+  const source=game.messages.get(plan.source);
+  if(!source||source.flags?.pf2e?.appliedDamage?.isReverted||source.getFlag(ID,'oblivionResolved'))return;
+  await source.setFlag(ID,'oblivionResolved',true);
+  return this.finishHealing(actor,source,plan.generation,roll);
+ }
+ async finishHealing(actor,message,generation,roll){
   // The serial GM queue and generation guard make multiple damage buttons/targets heal once.
   if(!oblivionState(actor).active||oblivionState(actor).generation!==generation)return;
-  const state=oblivionState(actor);await actor.setFlag(ID,'oblivion',{...state,active:false,healingMessage:message.id});
+  const state=oblivionState(actor);await actor.setFlag(ID,'oblivion',{...state,active:false,healingPrompt:null,healingMessage:message.id});
   const effect=effectFor(actor,'oblivion');if(effect)await actor.deleteEmbeddedDocuments('Item',[effect.id]);
   const token=actor.getActiveTokens?.(true,true)?.[0];
   if(token)await actor.applyDamage({damage:-roll.total,token,kpaOblivionHealing:true});
@@ -65,6 +101,16 @@ export class OblivionService {
  }
 }
 export function installOblivion(service,activeGM){
+ service.routeHealing=true;
+ Hooks.on('preCreateChatMessage',message=>{
+  const c=message.flags?.pf2e?.context;
+  if(!['damage-roll','attack-roll'].includes(c?.type)||!c.options?.includes('action:strike')||
+    !message.actor||!oblivionState(message.actor).active||c.options.some(o=>o.startsWith('kpa:oblivion-user:')))return;
+  message.updateSource({'flags.pf2e.context.options':[...c.options,'kpa:oblivion-user:'+game.user.id]});
+ });
+ Hooks.on('createChatMessage',message=>{
+  if(activeGM()&&message.getFlag(ID,'healingReply'))return service.enqueue(()=>service.receiveHealing(message));
+ });
  Hooks.on('preUpdateActor',prepareOblivionHP);
  Hooks.on('updateActor',(actor,change)=>{if(activeGM()&&(updateValue(change,'flags.'+ID+'.oblivion')!==undefined||updateValue(change,'system.attributes.hp.value')!==undefined))return service.enqueue(()=>service.synchronize(actor));});
  Hooks.on('createChatMessage',message=>{if(activeGM()&&oblivionStrikeDamage(message))return service.enqueue(()=>service.damage(message));});

@@ -14,7 +14,7 @@ PCs must own the feat and required proficiency. **Disturbing Knowledge** appears
 
 Disturbing Knowledge uses one check against one enemy, or any selected enemies within 30 feet at legendary proficiency. Scare to Death requires a living target within 30 feet and mutual perception. Shared prepared languages are checked automatically, with no language prompt; inability to hear or understand applies the native –4 circumstance penalty. Native action options, degree adjustments and incapacitation context are included. Frightened uses minimum values, not additive stacking. Confused and Fleeing use one-round native effects; native duration/expiry settings control removal.
 
-A Scare to Death critical success opens the target's **Fortitude dialog on the active GM client**. Its DC is the original Intimidation DC. Only critical failure kills, respecting death immunity; every other save result gives frightened 2 and fleeing for one round. Cancelling the initial dialog applies nothing. Cancelling the save leaves a GM-only resume button in the original result card.
+A Scare to Death critical success opens the target's **Fortitude dialog on the active target owner or the GM if unavailable**. Its DC is the original Intimidation DC. Only critical failure kills, respecting death immunity; every other save result gives frightened 2 and fleeing for one round. Cancelling the initial dialog applies nothing. Cancelling the save leaves a GM-only resume button in the original result card.
 
 Native Hero Point and keep-best/keep-worst rerolls retain an action identifier in PF2e's roll options. The kept result replaces this automation's previous condition changes and timed effects. Immunity is not duplicated; an obsolete save cannot resolve a newer action result. A changed condition belonging to another effect is preserved rather than overwritten. Reverting a lethal result removes the specific native ActiveEffect created by this automation, preserving other death sources. An active GM is required.
 
@@ -101,3 +101,9 @@ Damage must be applied as a typed PF2e damage roll. Immunity and resistance pred
 ### Performance in 1.5.1
 
 Reduce movement and chat hook work for counter-grabs, Immovable Object, Truesight and Fight Through Oblivion. Stop Guiding Shot damage lookup at the newest matching attack and prepare linked actors once at startup.
+
+## Chat recovery and player prompts (1.6.0)
+
+GM-only outcome controls cover Guiding Shot, Scare to Death and its save, Disturbing Knowledge, Terrified Retreat, Grapple and Trip critical failures, Truesight and Fight Through Oblivion. The GM can recover a forgotten Guiding Shot on newly rolled targeted ranged Strikes before the original opening expires. Confirm actual damage for feat upgrades. Corrections use the original targets and do not reroll dice.
+
+Falcon Swoop can be readied from the player's own feat card. Fortitude goes to the target's connected owner. The GM selects Truesight's secret effect and DC and the caster rolls blind. Fight Through Oblivion prompts the attacker's connected owner for healing. Unowned targets and offline casters fall back to the GM. Unstoppable Force retains native area resolution.
