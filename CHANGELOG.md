@@ -1,3 +1,12 @@
+# 1.5.0
+
+- Automatically suppress native PF2e regeneration after applying a qualifying damage type or material. Read each active FastHealing regeneration rule's deactivatedBy data; ordinary fast healing remains unchanged.
+- Use one compendium-backed effect without a token icon, tracking sources and applied hits independently. Suppression ends after the recipient's next turn, refreshes on another qualifying hit, and lasts 6 seconds of world time outside encounters.
+- Gate suppression on native applied damage, including temporary HP, stamina and damage at 0 HP. Deferred persistent riders do not count; actual persistent ticks do. Native immunity/resistance predicates filter qualifying instances in mixed damage rolls.
+- Undo Damage removes only the corresponding suppression contribution. Restore existing markers after reload or GM authority changes; do not rewrite the source ability or add new dice prompts.
+- Conservative boundary: arbitrary description-only regeneration, custom deactivation durations, and exotic damage redirections require manual adjudication. Untyped manual HP edits cannot establish a disabling damage type.
+- Validation: regression coverage for damage classification, mixed resisted damage, native adapter lifecycle, expiry, repeat hits, undo, concurrent applications, and compendium round-trip. No live Foundry world verification claimed.
+
 # 1.4.1
 
 - Apply the requested Fortitude-only incapacitation ruling to Scare to Death. Its initial Intimidation roll uses a temporary trait-filtered feat; the original actor item is unchanged.
