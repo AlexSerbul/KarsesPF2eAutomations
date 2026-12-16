@@ -97,3 +97,7 @@ Scare to Death uses the requested Fortitude-only incapacitation ruling. The init
 Regeneration suppression reads native PF2e FastHealing rules with type regeneration and structured deactivatedBy entries. After qualifying damage is applied, an active GM creates one compendium-backed Regeneration Suppressed effect with no token icon. It suppresses only the matching native regeneration turn cards, never edits the original ability, and leaves ordinary fast healing alone. Each hit lasts through the end of the recipient's next turn (or 6 seconds of world time outside combat); another hit refreshes the duration. Native Undo Damage removes only that hit's contribution. Markers survive reloads and clean up automatically.
 
 Damage must be applied as a typed PF2e damage roll. Immunity and resistance predicates filter matching components, while the native post-hardness damage amount confirms that damage actually reached HP, temporary HP or stamina, including a creature already at 0 HP. Merely rolling persistent damage does not count until its damage tick is applied. Untyped HP edits, description-only custom abilities, custom suppression periods, and exotic damage redirections remain manual; the automation does not guess their meaning. Timing uses encounter turns and Foundry world time, not real-time polling.
+
+### Performance in 1.5.1
+
+Reduce movement and chat hook work for counter-grabs, Immovable Object, Truesight and Fight Through Oblivion. Stop Guiding Shot damage lookup at the newest matching attack and prepare linked actors once at startup.

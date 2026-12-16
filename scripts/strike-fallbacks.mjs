@@ -22,8 +22,8 @@ export function renderGuidingFallback(message,html,request){
  return strikeFallbackButton(message,html,{kind:'guiding',label:'Force apply Guiding Shot effects',hitChoice:true,apply:result=>request({op:'force',id,message:message.id,...result})});
 }
 export function renderOblivionFallback(message,html,request){
- const actor=message.actor;if(!actor||!featFor(actor,'fight-through-oblivion')||hp(actor)!==0||!actor.getFlag?.(ID,'oblivion')?.active)return;
  if(!message.flags?.pf2e?.context?.options?.includes('action:strike'))return;
+ const actor=message.actor;if(!actor||!featFor(actor,'fight-through-oblivion')||hp(actor)!==0||!actor.getFlag?.(ID,'oblivion')?.active)return;
  return strikeFallbackButton(message,html,{kind:'oblivion',label:'Force resolve Fight Through Oblivion',apply:result=>{
   if(!result.damage)throw Error('Fight Through Oblivion requires a Strike that actually damaged a foe.');
   return request({op:'oblivion-strike',message:message.id,damage:true});

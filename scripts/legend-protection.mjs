@@ -60,5 +60,5 @@ export function installLegendProtection({step}){
  Hooks.on('preCreateItem',(item,_data,options)=>{tagEternalGrantSource(item);adaptImmovable(item);if(preventProne(item,options,step)===false)return false;return reduceCreatedCondition(item);});
  Hooks.on('preUpdateItem',reduceUpdatedCondition);
  Hooks.on('preUpdateToken',(token,change,operation)=>{if((operation.forcedMovement===true||operation.movement?.forced===true)&&grounded(token.actor,token))return false;});
- Hooks.on('updateToken',(token,change)=>{if(hasImmovable(token.actor)&&['elevation','movementAction','statuses'].some(k=>Object.hasOwn(change,k)))token.actor.reset();});
+ Hooks.on('updateToken',(token,change)=>{if(['elevation','movementAction','statuses'].some(k=>Object.hasOwn(change,k))&&hasImmovable(token.actor))token.actor.reset();});
 }

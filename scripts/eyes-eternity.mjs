@@ -85,8 +85,13 @@ export async function resolveEyesCounteract(message){
  }
 }
 export function installEyesCounteract(){
- Hooks.on('createChatMessage',message=>{receiveGrant(message);if(game.user.isGM&&game.users.activeGM?.id===game.user.id)queue=queue.catch(()=>{}).then(()=>resolveEyesCounteract(message));});
- Hooks.on('updateChatMessage',(message,change)=>{if(Object.hasOwn(change,'rolls')&&game.user.isGM&&game.users.activeGM?.id===game.user.id)queue=queue.catch(()=>{}).then(()=>resolveEyesCounteract(message));});
+ const enqueueCounteract = message => {
+  if(!game.user.isGM || game.users.activeGM?.id!==game.user.id || !message.author?.isGM ||
+     !message.flags?.pf2e?.context?.options?.some(option=>option.startsWith('kpa:eyes-counteract:')))return;
+  queue=queue.catch(()=>{}).then(()=>resolveEyesCounteract(message));
+ };
+ Hooks.on('createChatMessage',message=>{receiveGrant(message);enqueueCounteract(message);});
+ Hooks.on('updateChatMessage',(message,change)=>{if(Object.hasOwn(change,'rolls'))enqueueCounteract(message);});
  Hooks.once('ready',()=>{for(const m of game.messages.contents)receiveGrant(m,{refresh:false});});
  Hooks.on('canvasReady',()=>{for(const data of grants.values())refreshTruesightView(data).catch(e=>console.warn(e));});
  Hooks.on('renderChatMessageHTML',(message,html)=>{

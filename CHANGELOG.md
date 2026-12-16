@@ -1,3 +1,7 @@
+# 1.5.1
+
+- Reduce movement and chat hook work for counter-grabs, Immovable Object, Truesight and Fight Through Oblivion. Stop Guiding Shot damage lookup at the newest matching attack and prepare linked actors once at startup.
+
 # 1.5.0
 
 - Automatically suppress native PF2e regeneration after applying a qualifying damage type or material. Read each active FastHealing regeneration rule's deactivatedBy data; ordinary fast healing remains unchanged.

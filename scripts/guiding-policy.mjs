@@ -4,7 +4,9 @@ export const GUIDING_EFFECTS={guiding:'21pCT4n3Aixyvp4h',targeting:'VBsWZHdYymig
 export const guidingFeat=(actor,slug)=>(actor?.itemTypes?.feat??[]).find(i=>(i.slug??i.system?.slug)===slug||String(i.sourceId??i._stats?.compendiumSource??'').endsWith('.'+GUIDING_FEATS[slug]));
 export const guidingSource=id=>'kpa:guiding-source:'+id;
 export const guidingUse=id=>'kpa:guiding-use:'+id;
-export const optionRef=(options,prefix)=>Array.from(options??[]).find(o=>o.startsWith(prefix))?.slice(prefix.length);
+export function optionRef(options,prefix){
+ for(const option of options??[])if(option.startsWith(prefix))return option.slice(prefix.length);
+}
 export function actualGuidingDamage(message){const applied=message.flags?.pf2e?.appliedDamage;return message.flags?.pf2e?.context?.type==='damage-taken'&&applied&&!applied.isHealing&&(applied.updates??[]).some(u=>['system.attributes.hp.value','system.attributes.hp.temp'].includes(u.path)&&u.value>0);}
 export function guidingAvailable(record,attacker,worldTime){return record.hit&&!record.expired&&attacker!==record.actor&&(record.combat||worldTime<record.start+6)&&(!record.baseUsed||record.damage&&!record.boostUsed&&(record.targeting||record.fortunate));}
 export function guidingBenefits(records){return {bonus:Math.max(0,...records.filter(r=>!r.baseUsed).map(r=>r.critical?2:1)),fortune:records.some(r=>r.damage&&!r.boostUsed&&r.fortunate),precision:Math.max(0,...records.filter(r=>r.damage&&!r.boostUsed&&r.targeting).map(r=>r.intelligence))};}
